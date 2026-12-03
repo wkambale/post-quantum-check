@@ -264,8 +264,15 @@ _PATTERN_RULES: tuple[_PatternRule, ...] = (
 _PY_CRYPTO_DEP_RE = re.compile(
     r"""cryptography\s*(?:>=|==|~=|<=)?\s*(\d+\.\d+(?:\.\d+)?)""", re.IGNORECASE
 )
+_PY_LEGACY_CRYPTO_RE = re.compile(
+    r"""^\s*(pycrypto(?:dome|domex)?)\b""", re.IGNORECASE | re.MULTILINE
+)
 _GO_MOD_VER_RE = re.compile(r"""^go\s+(\d+\.\d+(?:\.\d+)?)\s*$""", re.MULTILINE)
 _DOCKER_FROM_RE = re.compile(r"""^FROM\s+([^\s]+)""", re.MULTILINE | re.IGNORECASE)
+_POM_BC_RE = re.compile(
+    r"""<artifactId>\s*(bcprov-jdk18on|bcpkix-jdk18on|bcprov-jdk15on)\s*</artifactId>.*?<version>\s*(\d+\.\d+(?:\.\d+)?)\s*</version>""",
+    re.DOTALL | re.IGNORECASE,
+)
 
 
 def _load_ignore_patterns(root: Path) -> list[str]:
@@ -488,6 +495,232 @@ def _audit_go_mod(
     )
 
 
+def _audit_requirements_txt(
+    file_path: Path,
+    rel: str,
+    profile: Profile,
+    findings: list[Finding],
+    assets: list[CryptoAsset],
+) -> None:
+    policy = get_policy(profile)
+    try:
+        text = file_path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return
+
+    for line in text.splitlines():
+        stripped = line.split("#", 1)[0].strip()
+        if not stripped:
+            continue
+        match = _PY_CRYPTO_DEP_RE.search(stripped)
+        if match:
+            ver = parse_semver(match.group(1))
+            ok = version_at_least(ver, policy.min_python_cryptography)
+            assets.append(
+                CryptoAsset(
+                    name=stripped,
+                    asset_type="library",
+                    primitive="python-crypto",
+                    location=rel,
+                    quantum_safe=ok,
+                    recommended_replacement=None if ok else "cryptography>=50.0.2",
+                )
+            )
+            findings.append(
+                Finding(
+                    id="DEP-PYTHON-CRYPTOGRAPHY",
+                    title=(
+                        "Python cryptography dependency supports native ML-KEM and ML-DSA"
+                        if ok
+                        else "Python cryptography dependency predates native ML-KEM/ML-DSA"
+                    ),
+                    category="dependency",
+                    severity=Severity.INFO if ok else Severity.MEDIUM,
+                    status=CheckStatus.PASS if ok else CheckStatus.WARN,
+                    urgency=Urgency.COMPLIANT if ok else Urgency.TRANSITION_SOON,
+                    target=rel,
+                    location=rel,
+                    algorithm=stripped,
+                    message=f"Found `{stripped}` in {rel}.",
+                    remediation=(
+                        "None required."
+                        if ok
+                        else "Upgrade to `cryptography>=50.0.2` for native FIPS 203 ML-KEM and FIPS 204 ML-DSA."
+                    ),
+                )
+            )
+            continue
+
+        legacy = _PY_LEGACY_CRYPTO_RE.search(stripped)
+        if legacy:
+            pkg = legacy.group(1)
+            assets.append(
+                CryptoAsset(
+                    name=stripped,
+                    asset_type="library",
+                    primitive="python-crypto",
+                    location=rel,
+                    quantum_safe=False,
+                    recommended_replacement="cryptography>=50.0.2",
+                )
+            )
+            findings.append(
+                Finding(
+                    id="DEP-PYTHON-LEGACY-CRYPTO",
+                    title=f"Legacy Python crypto dependency `{pkg}` detected",
+                    category="dependency",
+                    severity=Severity.MEDIUM,
+                    status=CheckStatus.WARN,
+                    urgency=Urgency.TRANSITION_SOON,
+                    target=rel,
+                    location=rel,
+                    algorithm=pkg,
+                    message=f"{rel} lists `{stripped}`, which lacks native FIPS 203/204 PQC primitives.",
+                    remediation="Migrate to `cryptography>=50.0.2` for AES-256-GCM, ML-KEM, and ML-DSA.",
+                )
+            )
+
+
+def _audit_cargo_toml(
+    file_path: Path,
+    rel: str,
+    findings: list[Finding],
+    assets: list[CryptoAsset],
+) -> None:
+    try:
+        data = tomllib.loads(file_path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return
+    deps = data.get("dependencies")
+    if not isinstance(deps, dict):
+        return
+
+    for crate in ("ml-kem", "ml-dsa", "aws-lc-rs"):
+        if crate in deps:
+            assets.append(
+                CryptoAsset(
+                    name=crate,
+                    asset_type="library",
+                    primitive="rust-pqc",
+                    location=rel,
+                    quantum_safe=True,
+                    hybrid=crate == "aws-lc-rs",
+                )
+            )
+            findings.append(
+                Finding(
+                    id="DEP-RUST-PQC",
+                    title=f"Rust PQC-capable crate `{crate}` detected",
+                    category="dependency",
+                    severity=Severity.INFO,
+                    status=CheckStatus.PASS,
+                    urgency=Urgency.COMPLIANT,
+                    target=rel,
+                    location=rel,
+                    algorithm=crate,
+                    message=f"{rel} includes `{crate}` for post-quantum cryptography.",
+                    remediation="None required.",
+                )
+            )
+
+    if "rustls" in deps:
+        raw_spec = deps["rustls"]
+        ver_str = (
+            raw_spec
+            if isinstance(raw_spec, str)
+            else str(raw_spec.get("version", "")) if isinstance(raw_spec, dict) else ""
+        )
+        ver = parse_semver(ver_str)
+        if ver != (0, 0, 0):
+            ok = version_at_least(ver, (0, 23, 20))
+            assets.append(
+                CryptoAsset(
+                    name=f"rustls {ver_str}",
+                    asset_type="library",
+                    primitive="rust-tls",
+                    location=rel,
+                    quantum_safe=ok,
+                    hybrid=ok,
+                    recommended_replacement=(
+                        None if ok else "rustls>=0.23.20 (aws-lc-rs)"
+                    ),
+                )
+            )
+            findings.append(
+                Finding(
+                    id="DEP-RUST-RUSTLS",
+                    title=(
+                        "rustls version supports default X25519MLKEM768 hybrid TLS"
+                        if ok
+                        else "rustls version predates default X25519MLKEM768 hybrid TLS"
+                    ),
+                    category="dependency",
+                    severity=Severity.INFO if ok else Severity.MEDIUM,
+                    status=CheckStatus.PASS if ok else CheckStatus.WARN,
+                    urgency=Urgency.COMPLIANT if ok else Urgency.HNDL_IMMEDIATE,
+                    target=rel,
+                    location=rel,
+                    algorithm=f"rustls {ver_str}",
+                    message=f"{rel} declares `rustls` `{ver_str}`.",
+                    remediation=(
+                        "None required."
+                        if ok
+                        else "Upgrade to `rustls>=0.23.20` with the default `aws-lc-rs` crypto provider."
+                    ),
+                )
+            )
+
+
+def _audit_pom_xml(
+    file_path: Path,
+    rel: str,
+    findings: list[Finding],
+    assets: list[CryptoAsset],
+) -> None:
+    try:
+        text = file_path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return
+    for match in _POM_BC_RE.finditer(text):
+        artifact = match.group(1)
+        ver_str = match.group(2)
+        ver = parse_semver(ver_str)
+        ok = artifact.lower() != "bcprov-jdk15on" and version_at_least(ver, (1, 79, 0))
+        assets.append(
+            CryptoAsset(
+                name=f"{artifact}:{ver_str}",
+                asset_type="library",
+                primitive="java-crypto",
+                location=rel,
+                quantum_safe=ok,
+                recommended_replacement=None if ok else "bcprov-jdk18on>=1.79",
+            )
+        )
+        findings.append(
+            Finding(
+                id="DEP-JAVA-BOUNCYCASTLE",
+                title=(
+                    f"Bouncy Castle `{artifact}:{ver_str}` supports finalized FIPS 203/204"
+                    if ok
+                    else f"Bouncy Castle `{artifact}:{ver_str}` predates finalized FIPS 203/204"
+                ),
+                category="dependency",
+                severity=Severity.INFO if ok else Severity.MEDIUM,
+                status=CheckStatus.PASS if ok else CheckStatus.WARN,
+                urgency=Urgency.COMPLIANT if ok else Urgency.TRANSITION_SOON,
+                target=rel,
+                location=rel,
+                algorithm=f"{artifact}:{ver_str}",
+                message=f"{rel} declares `{artifact}` version `{ver_str}`.",
+                remediation=(
+                    "None required."
+                    if ok
+                    else "Upgrade to `bcprov-jdk18on` 1.79+ (or JDK 24+ native ML-KEM and ML-DSA JCA providers)."
+                ),
+            )
+        )
+
+
 def _audit_dockerfile(
     file_path: Path,
     rel: str,
@@ -627,10 +860,16 @@ def scan_codebase(
         name = file_path.name
         if name == "pyproject.toml":
             _audit_pyproject(file_path, rel, profile, findings, assets)
+        elif name.startswith("requirements") and name.endswith(".txt"):
+            _audit_requirements_txt(file_path, rel, profile, findings, assets)
         elif name == "package.json":
             _audit_package_json(file_path, rel, profile, findings, assets)
         elif name == "go.mod":
             _audit_go_mod(file_path, rel, profile, findings, assets)
+        elif name == "Cargo.toml":
+            _audit_cargo_toml(file_path, rel, findings, assets)
+        elif name == "pom.xml":
+            _audit_pom_xml(file_path, rel, findings, assets)
         elif name == "Dockerfile" or name.startswith("Dockerfile."):
             _audit_dockerfile(file_path, rel, findings)
 

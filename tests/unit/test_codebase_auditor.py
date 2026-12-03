@@ -113,3 +113,47 @@ def test_scan_codebase_modern_manifests_single_file_and_cli(
     assert main(["scan", str(tmp_path), "--format", "json"]) == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["summary"]["readiness_score"] == 100
+
+
+def test_scan_codebase_audits_requirements_cargo_and_pom(tmp_path: Path) -> None:
+    (tmp_path / "requirements.txt").write_text(
+        "# comment\ncryptography==41.0.7\npycryptodome>=3.20\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "Cargo.toml").write_text(
+        '[package]\nname = "demo"\n[dependencies]\nrustls = "0.22.4"\nml-kem = "0.2"\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "pom.xml").write_text(
+        "<project><dependencies><dependency>"
+        "<groupId>org.bouncycastle</groupId>"
+        "<artifactId>bcprov-jdk18on</artifactId>"
+        "<version>1.76</version>"
+        "</dependency></dependencies></project>\n",
+        encoding="utf-8",
+    )
+
+    findings, assets = scan_codebase(tmp_path)
+    by_id = {f.id: f for f in findings}
+    assert by_id["DEP-PYTHON-CRYPTOGRAPHY"].status == CheckStatus.WARN
+    assert by_id["DEP-PYTHON-LEGACY-CRYPTO"].status == CheckStatus.WARN
+    assert by_id["DEP-RUST-RUSTLS"].status == CheckStatus.WARN
+    assert by_id["DEP-RUST-PQC"].status == CheckStatus.PASS
+    assert by_id["DEP-JAVA-BOUNCYCASTLE"].status == CheckStatus.WARN
+    assert len(assets) >= 5
+
+    # Modern Cargo.toml and pom.xml pass cleanly
+    modern_dir = tmp_path / "modern"
+    modern_dir.mkdir()
+    (modern_dir / "Cargo.toml").write_text(
+        '[dependencies]\nrustls = { version = "0.23.25" }\n',
+        encoding="utf-8",
+    )
+    (modern_dir / "pom.xml").write_text(
+        "<dependency><artifactId>bcprov-jdk18on</artifactId><version>1.80</version></dependency>",
+        encoding="utf-8",
+    )
+    modern_findings, _ = scan_codebase(modern_dir)
+    modern_by_id = {f.id: f for f in modern_findings}
+    assert modern_by_id["DEP-RUST-RUSTLS"].status == CheckStatus.PASS
+    assert modern_by_id["DEP-JAVA-BOUNCYCASTLE"].status == CheckStatus.PASS
