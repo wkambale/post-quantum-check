@@ -1,41 +1,63 @@
-site_name: Post-Quantum Check (post-quantum-check)
-site_description: Post-quantum cryptography readiness auditor, CBOM generator, and hybrid migration toolkit for ML-KEM, ML-DSA, AES-256-GCM, and X25519MLKEM768
+site_name: Post-Quantum Check
+site_description: Zero-dependency post-quantum cryptography readiness auditor, CBOM generator, and hybrid migration toolkit for ML-KEM, ML-DSA, AES-256-GCM, and X25519MLKEM768.
 site_url: https://wkambale.github.io/post-quantum-check/
 repo_url: https://github.com/wkambale/post-quantum-check
 repo_name: wkambale/post-quantum-check
+copyright: Copyright &copy; 2026 Wesley Kambale
+docs_dir: docs
+site_dir: site
+edit_uri: edit/main/docs/
 
 theme:
   name: material
+  font:
+    text: Inter
+    code: JetBrains Mono
   palette:
     - scheme: default
-      primary: indigo
-      accent: teal
-      toggle:
-        icon: material/brightness-7
-        name: Switch to dark mode
-    - scheme: slate
-      primary: indigo
-      accent: teal
-      toggle:
-        icon: material/brightness-4
-        name: Switch to light mode
+      primary: custom
+      accent: custom
   features:
+    - navigation.instant
+    - navigation.tabs
+    - navigation.tabs.sticky
     - navigation.sections
-    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
     - content.code.copy
+
+extra_css:
+  - stylesheets/design.css
+
+extra_javascript:
+  - javascripts/scroll.js
 
 nav:
   - Home: index.md
-  - Quick start: quickstart.md
-  - Hybrid transition guide: hybrid-transition.md
-  - SSH across all OSes: ssh-all-os.md
-  - TLS and reverse proxies: tls-and-proxies.md
-  - Codebase and CBOM scanning: codebase-cbom.md
-  - CI/CD and SARIF gating: ci-cd.md
-  - NSA CNSA 2.0 reference: cnsa-2-reference.md
+  - Quickstart: quickstart.md
+  - Migration guides:
+      - Hybrid transition: hybrid-transition.md
+      - SSH across all OSes: ssh-all-os.md
+      - TLS and reverse proxies: tls-and-proxies.md
+      - Codebase and CBOM: codebase-cbom.md
+      - CI/CD and SARIF gating: ci-cd.md
+  - Reference:
+      - CLI reference: cli.md
+      - NSA CNSA 2.0: cnsa-2-reference.md
+  - Project:
+      - Changelog: changelog.md
+      - Contributing: contributing.md
 
 markdown_extensions:
-  - admonition
-  - pymdownx.highlight
-  - pymdownx.superfences
+  - attr_list
+  - md_in_html
   - tables
+  - admonition
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - toc:
+      permalink: true
