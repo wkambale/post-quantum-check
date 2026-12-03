@@ -28,7 +28,7 @@ jobs:
       - run: ruff check .
       - run: black --check .
       - run: isort --check .
-      - run: mypy pqc_check/ tests/
+      - run: mypy post_quantum_check/ tests/
 
   security:
     runs-on: ubuntu-latest
@@ -41,7 +41,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e ".[dev]"
-      - run: bandit -r pqc_check/ -ll
+      - run: bandit -r post_quantum_check/ -ll
       - run: pip-audit --skip-editable --desc
 
   test:
@@ -59,7 +59,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e ".[dev]"
-      - run: pytest --cov=pqc_check --cov-report=term-missing
+      - run: pytest --cov=post_quantum_check --cov-report=term-missing
 
   packaging:
     runs-on: ubuntu-latest
@@ -76,8 +76,8 @@ jobs:
       - run: |
           python -m venv /tmp/smoke-venv
           /tmp/smoke-venv/bin/pip install --no-deps dist/*.whl
-          /tmp/smoke-venv/bin/pqc-check --version
-          /tmp/smoke-venv/bin/pqc-check policy --format json
+          /tmp/smoke-venv/bin/post-quantum-check --version
+          /tmp/smoke-venv/bin/post-quantum-check policy --format json
 
   docs:
     runs-on: ubuntu-latest
@@ -159,7 +159,7 @@ jobs:
           cd /tmp/pqc-js-smoke
           npm init -y >/dev/null
           npm install "${GITHUB_WORKSPACE}/packages/js/${TARBALL}" --silent
-          node -e "const pkg = require('pqc-check'); if (!pkg.VERSION || !pkg.scanCodebase || !pkg.renderCycloneDx) process.exit(1); console.log('CJS OK', pkg.VERSION);"
-          node --input-type=module -e "import { VERSION, scanCodebase, renderSarif } from 'pqc-check'; if (!VERSION || !scanCodebase || !renderSarif) process.exit(1); console.log('ESM OK', VERSION);"
-          npx --no-install pqc-check --version
-          npx --no-install pqc-check policy --format json >/dev/null
+          node -e "const pkg = require('post-quantum-check'); if (!pkg.VERSION || !pkg.scanCodebase || !pkg.renderCycloneDx) process.exit(1); console.log('CJS OK', pkg.VERSION);"
+          node --input-type=module -e "import { VERSION, scanCodebase, renderSarif } from 'post-quantum-check'; if (!VERSION || !scanCodebase || !renderSarif) process.exit(1); console.log('ESM OK', VERSION);"
+          npx --no-install post-quantum-check --version
+          npx --no-install post-quantum-check policy --format json >/dev/null

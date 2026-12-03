@@ -8,9 +8,9 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from pqc_check.auditors.system import CommandRunner, default_command_runner
+from post_quantum_check.auditors.system import CommandRunner, default_command_runner
 
-HARDENED_SSH_CONFIG_BLOCK = """# Post-Quantum Check (pqc-check) hybrid SSH transition block
+HARDENED_SSH_CONFIG_BLOCK = """# Post-Quantum Check (post-quantum-check) hybrid SSH transition block
 Host *
     KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,curve25519-sha256
     Ciphers aes256-gcm@openssh.com,chacha20-poly1305@openssh.com
@@ -61,7 +61,7 @@ def build_ssh_keygen_plan(
     *,
     mode: str = "auto",
     key_path: Path | None = None,
-    comment: str = "pqc-check",
+    comment: str = "post-quantum-check",
     os_name: str | None = None,
     runner: CommandRunner | None = None,
 ) -> SshKeygenPlan:
@@ -187,7 +187,7 @@ def apply_ssh_keygen_plan(
 def render_ssh_keygen_plan(plan: SshKeygenPlan) -> str:
     """Render a human-readable dry-run plan for terminal display."""
     lines = [
-        f"pqc-check ssh-keygen plan ({plan.os_name}, mode={plan.mode})",
+        f"post-quantum-check ssh-keygen plan ({plan.os_name}, mode={plan.mode})",
         f"  Key type          : {plan.key_type}",
         f"  Target key path   : {plan.key_path}",
         f"  ML-KEM KEX ready  : {plan.supports_mlkem_kex}",

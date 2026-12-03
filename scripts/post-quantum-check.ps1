@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Post-Quantum Check (pqc-check) standalone zero-install readiness audit for Windows.
+Post-Quantum Check (post-quantum-check) standalone zero-install readiness audit for Windows.
 
 .DESCRIPTION
 Read-only probe checking Win32-OpenSSH, OpenSSL (if installed), Node.js, Python, Go,

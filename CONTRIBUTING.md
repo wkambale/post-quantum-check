@@ -1,6 +1,6 @@
 # Contributing to Post-Quantum Check
 
-Thank you for contributing to `pqc-check`. Every change should preserve zero runtime dependencies in core packages, strict static typing, secret redaction, and clear documentation.
+Thank you for contributing to `post-quantum-check`. Every change should preserve zero runtime dependencies in core packages, strict static typing, secret redaction, and clear documentation.
 
 ## Development setup
 
@@ -18,9 +18,9 @@ Run all local checks before pushing:
 ruff check .
 black --check .
 isort --check .
-mypy pqc_check/ tests/
-bandit -r pqc_check/ -ll
-pytest --cov=pqc_check
+mypy post_quantum_check/ tests/
+bandit -r post_quantum_check/ -ll
+pytest --cov=post_quantum_check
 mkdocs build --strict
 ```
 

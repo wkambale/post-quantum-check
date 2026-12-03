@@ -29,7 +29,7 @@ Security holds as long as **either** `X25519` or `ML-KEM-768` remains unbroken. 
 
 ## Finding urgency levels
 
-`pqc-check` tags every finding with an `urgency` field so teams fix HNDL risks before lower-priority hygiene items:
+`post-quantum-check` tags every finding with an `urgency` field so teams fix HNDL risks before lower-priority hygiene items:
 
 | Urgency | Meaning | Examples |
 | --- | --- | --- |

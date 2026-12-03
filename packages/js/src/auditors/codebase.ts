@@ -13,7 +13,7 @@ import { createFinding } from "../models.js";
 import { getPolicy, parseSemver, versionAtLeast } from "../policy.js";
 
 const MAX_SCAN_FILE_BYTES = 512 * 1024;
-const IGNORE_MARKER = "pqc-check: ignore";
+const IGNORE_MARKER = "post-quantum-check: ignore";
 
 const SKIP_DIRS = new Set([
   ".git",

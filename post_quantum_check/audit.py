@@ -5,16 +5,16 @@ from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _package_version
 from pathlib import Path
 
-from pqc_check.auditors.codebase import scan_codebase
-from pqc_check.auditors.ssh import SshHostProber, audit_ssh
-from pqc_check.auditors.system import CommandRunner, audit_system
-from pqc_check.auditors.tls import TlsProber, audit_tls_endpoints
-from pqc_check.models import AuditReport, CryptoAsset, Finding, Profile
+from post_quantum_check.auditors.codebase import scan_codebase
+from post_quantum_check.auditors.ssh import SshHostProber, audit_ssh
+from post_quantum_check.auditors.system import CommandRunner, audit_system
+from post_quantum_check.auditors.tls import TlsProber, audit_tls_endpoints
+from post_quantum_check.models import AuditReport, CryptoAsset, Finding, Profile
 
 
 def _tool_version() -> str:
     try:
-        return _package_version("pqc-check")
+        return _package_version("post-quantum-check")
     except PackageNotFoundError:
         return "0.1.0"
 

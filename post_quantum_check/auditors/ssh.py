@@ -9,8 +9,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from pqc_check.auditors.system import CommandRunner, default_command_runner
-from pqc_check.models import (
+from post_quantum_check.auditors.system import CommandRunner, default_command_runner
+from post_quantum_check.models import (
     CheckStatus,
     CryptoAsset,
     Finding,
@@ -104,7 +104,7 @@ def probe_ssh_host(
                     connected=False,
                     error="Remote host did not send a valid SSH banner",
                 )
-            sock.sendall(b"SSH-2.0-pqc_check\r\n")
+            sock.sendall(b"SSH-2.0-post_quantum_check\r\n")
             header = _read_exact(sock, 5)
             pkt_len = struct.unpack(">I", header[:4])[0]
             pad_len = header[4]
@@ -163,7 +163,7 @@ def _audit_local_keys(
                 urgency=Urgency.HYGIENE,
                 target=str(ssh_dir),
                 message=f"Directory {ssh_dir} does not exist yet.",
-                remediation="Run `pqc-check ssh-keygen` to generate a modern SSH key and hardened config.",
+                remediation="Run `post-quantum-check ssh-keygen` to generate a modern SSH key and hardened config.",
             )
         )
         return
@@ -180,7 +180,7 @@ def _audit_local_keys(
                 urgency=Urgency.HYGIENE,
                 target=str(ssh_dir),
                 message=f"No *.pub keys found under {ssh_dir}.",
-                remediation="Run `pqc-check ssh-keygen --dry-run` to view safe key creation commands.",
+                remediation="Run `post-quantum-check ssh-keygen --dry-run` to view safe key creation commands.",
             )
         )
         return
@@ -230,7 +230,7 @@ def _audit_local_keys(
                     location=str(pub_path),
                     algorithm="ssh-dss",
                     message=f"{pub_path.name} uses removed/broken DSA cryptography.",
-                    remediation="Replace immediately with `pqc-check ssh-keygen --mode ed25519` or `--mode hybrid`.",
+                    remediation="Replace immediately with `post-quantum-check ssh-keygen --mode ed25519` or `--mode hybrid`.",
                 )
             )
         elif key_type == "ssh-rsa":

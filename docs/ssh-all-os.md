@@ -6,24 +6,24 @@ OpenSSH 10.0+ enables hybrid post-quantum key exchange (`mlkem768x25519-sha256`)
 
 ```bash
 # Audit local ~/.ssh keys and client/server SSH configs
-pqc-check ssh
+post-quantum-check ssh
 
 # Probe a remote bastion or Git server for mlkem768x25519-sha256 and aes256-gcm@openssh.com
-pqc-check ssh --host bastion.example.com --port 22
+post-quantum-check ssh --host bastion.example.com --port 22
 ```
 
 The remote host probe speaks RFC 4253 `SSH_MSG_KEXINIT` directly over TCP without authenticating or attempting login.
 
 ## Step 2: Generate a dry-run key plan
 
-`pqc-check ssh-keygen` inspects your local `ssh -Q key` capabilities, recommends `mldsa44-ed25519` on OpenSSH 10.4+ (or `ed25519` as a safe transition fallback on older OpenSSH), and prints exact commands without touching disk:
+`post-quantum-check ssh-keygen` inspects your local `ssh -Q key` capabilities, recommends `mldsa44-ed25519` on OpenSSH 10.4+ (or `ed25519` as a safe transition fallback on older OpenSSH), and prints exact commands without touching disk:
 
 ```bash
 # Dry-run (default)
-pqc-check ssh-keygen --comment "alice@company.com"
+post-quantum-check ssh-keygen --comment "alice@company.com"
 
 # Execute key creation (refuses to overwrite existing keys unless --force is passed)
-pqc-check ssh-keygen --comment "alice@company.com" --apply
+post-quantum-check ssh-keygen --comment "alice@company.com" --apply
 ```
 
 ## OS-specific upgrade and key generation guides

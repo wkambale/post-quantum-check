@@ -6,13 +6,13 @@ Enabling hybrid `X25519MLKEM768` on TLS 1.3 terminators immediately eliminates h
 
 ```bash
 # Audit public endpoints under the default hybrid profile
-pqc-check tls api.example.com auth.example.com
+post-quantum-check tls api.example.com auth.example.com
 
 # Audit an internal service with a private CA bundle under strict CNSA 2.0
-pqc-check tls internal.corp:8443 --ca-file /etc/ssl/corp-ca.pem --profile cnsa2 --fail-on high
+post-quantum-check tls internal.corp:8443 --ca-file /etc/ssl/corp-ca.pem --profile cnsa2 --fail-on high
 ```
 
-`pqc-check tls` probes using OpenSSL 3.5+ (`openssl s_client -groups X25519MLKEM768:SecP384r1MLKEM1024:X25519:prime256v1`) when available and falls back to Python `ssl` or Node.js `node:tls`. It verifies:
+`post-quantum-check tls` probes using OpenSSL 3.5+ (`openssl s_client -groups X25519MLKEM768:SecP384r1MLKEM1024:X25519:prime256v1`) when available and falls back to Python `ssl` or Node.js `node:tls`. It verifies:
 
 1. **Protocol version**: TLS 1.3 required for hybrid PQC key exchange (TLS 1.0 and 1.1 fail critically).
 2. **Key exchange group**: `X25519MLKEM768` (or `SecP384r1MLKEM1024` for `--profile cnsa2`).

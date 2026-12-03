@@ -1,5 +1,5 @@
 {
-  "name": "pqc-check",
+  "name": "post-quantum-check",
   "version": "0.1.0",
   "description": "Post-Quantum Check: zero-dependency CLI and TypeScript library for auditing ML-KEM, ML-DSA, AES-256-GCM, and hybrid X25519MLKEM768 readiness with CycloneDX CBOM and SARIF output.",
   "keywords": [
@@ -18,13 +18,13 @@
     "security",
     "audit"
   ],
-  "homepage": "https://wkambale.github.io/pqc-check/",
+  "homepage": "https://wkambale.github.io/post-quantum-check/",
   "bugs": {
-    "url": "https://github.com/wkambale/pqc-check/issues"
+    "url": "https://github.com/wkambale/post-quantum-check/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/wkambale/pqc-check.git",
+    "url": "git+https://github.com/wkambale/post-quantum-check.git",
     "directory": "packages/js"
   },
   "license": "MIT",
@@ -35,7 +35,7 @@
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
-    "pqc-check": "./dist/cli.js"
+    "post-quantum-check": "./dist/cli.js"
   },
   "exports": {
     ".": {

@@ -3,8 +3,8 @@ from __future__ import annotations
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _package_version
 
-from pqc_check.audit import run_audit
-from pqc_check.auditors import (
+from post_quantum_check.audit import run_audit
+from post_quantum_check.auditors import (
     CommandResult,
     CommandRunner,
     SshHostProber,
@@ -16,7 +16,7 @@ from pqc_check.auditors import (
     audit_tls_endpoints,
     scan_codebase,
 )
-from pqc_check.models import (
+from post_quantum_check.models import (
     AuditReport,
     CheckStatus,
     CryptoAsset,
@@ -27,7 +27,7 @@ from pqc_check.models import (
     redact_metadata,
     redact_sensitive_text,
 )
-from pqc_check.policy import (
+from post_quantum_check.policy import (
     CNSA2_MILESTONES,
     CNSA2_POLICY,
     HYBRID_POLICY,
@@ -38,7 +38,7 @@ from pqc_check.policy import (
     parse_semver,
     version_at_least,
 )
-from pqc_check.reporters import (
+from post_quantum_check.reporters import (
     REPORT_FORMATS,
     render_cyclonedx,
     render_json,
@@ -47,7 +47,7 @@ from pqc_check.reporters import (
     render_sarif,
     render_terminal,
 )
-from pqc_check.ssh_keygen import (
+from post_quantum_check.ssh_keygen import (
     HARDENED_SSH_CONFIG_BLOCK,
     HARDENED_SSHD_DROPIN,
     SshKeygenPlan,
@@ -57,7 +57,7 @@ from pqc_check.ssh_keygen import (
 )
 
 try:
-    __version__ = _package_version("pqc-check")
+    __version__ = _package_version("post-quantum-check")
 except PackageNotFoundError:
     __version__ = "0.1.0"
 

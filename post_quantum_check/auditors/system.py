@@ -11,7 +11,7 @@ import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from pqc_check.models import (
+from post_quantum_check.models import (
     CheckStatus,
     CryptoAsset,
     Finding,
@@ -19,7 +19,7 @@ from pqc_check.models import (
     Severity,
     Urgency,
 )
-from pqc_check.policy import get_policy, parse_semver, version_at_least
+from post_quantum_check.policy import get_policy, parse_semver, version_at_least
 
 _JAVA_VERSION_RE = re.compile(r'"(\d+)(?:\.(\d+))?(?:\.(\d+))?')
 _CURL_OPENSSL_RE = re.compile(r"OpenSSL/(\d+\.\d+\.\d+)")

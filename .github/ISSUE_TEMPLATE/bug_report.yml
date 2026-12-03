@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a bug or false positive in pqc-check
+description: Report a bug or false positive in post-quantum-check
 labels: ["bug"]
 body:
   - type: textarea
@@ -20,6 +20,6 @@ body:
     id: expected
     attributes:
       label: Expected behavior
-      description: What you expected pqc-check to report or do
+      description: What you expected post-quantum-check to report or do
     validations:
       required: true

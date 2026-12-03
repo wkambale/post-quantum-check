@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pqc_check.models import AuditReport, CheckStatus
+from post_quantum_check.models import AuditReport, CheckStatus
 
 
 def _escape_md_cell(value: str | None) -> str:

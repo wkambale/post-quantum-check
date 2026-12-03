@@ -145,7 +145,7 @@ export interface AuditSummary {
 }
 
 export interface AuditReport {
-  tool: "pqc-check";
+  tool: "post-quantum-check";
   tool_version: string;
   profile: Profile;
   generated_at: string;
@@ -211,7 +211,7 @@ export function buildAuditReport(
   const generatedAt =
     options?.generatedAt ?? new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
   return {
-    tool: "pqc-check",
+    tool: "post-quantum-check",
     tool_version: options?.toolVersion ?? VERSION,
     profile,
     generated_at: generatedAt,

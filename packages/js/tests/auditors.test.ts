@@ -392,7 +392,7 @@ describe("codebase scanner", () => {
         "X25519PrivateKey.generate()",
         "Ed25519PrivateKey.generate()",
         "ssl.PROTOCOL_TLSv1_1",
-        "hashlib.sha1(b'x')  # pqc-check: ignore",
+        "hashlib.sha1(b'x')  # post-quantum-check: ignore",
       ].join("\n"),
     );
     fs.writeFileSync(

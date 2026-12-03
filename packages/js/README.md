@@ -1,4 +1,4 @@
-# pqc-check (Node.js and TypeScript CLI)
+# post-quantum-check (Node.js and TypeScript CLI)
 
 Zero-dependency Node.js/TypeScript CLI and programmatic library for auditing systems, TLS endpoints, SSH configurations, and source repositories for NIST post-quantum cryptography readiness (ML-KEM, ML-DSA, AES-256-GCM, and hybrid `X25519MLKEM768`).
 
@@ -10,11 +10,11 @@ Zero-dependency Node.js/TypeScript CLI and programmatic library for auditing sys
 ## Quick usage
 
 ```bash
-npx pqc-check policy
-npx pqc-check system
-npx pqc-check tls api.example.com
-npx pqc-check ssh
-npx pqc-check ssh-keygen
-npx pqc-check scan . --format cyclonedx --output cbom.json
-npx pqc-check audit . --format sarif --output pqc-report.sarif --fail-on high
+npx post-quantum-check policy
+npx post-quantum-check system
+npx post-quantum-check tls api.example.com
+npx post-quantum-check ssh
+npx post-quantum-check ssh-keygen
+npx post-quantum-check scan . --format cyclonedx --output cbom.json
+npx post-quantum-check audit . --format sarif --output pqc-report.sarif --fail-on high
 ```

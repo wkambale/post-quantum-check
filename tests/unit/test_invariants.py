@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from pqc_check import (
+from post_quantum_check import (
     AuditReport,
     CheckStatus,
     CryptoAsset,
@@ -43,6 +43,33 @@ def test_zero_runtime_dependencies_invariant() -> None:
         (REPO_ROOT / "packages" / "js" / "package.json").read_text(encoding="utf-8")
     )
     assert pkg_json.get("dependencies", {}) == {}
+    assert pyproject["project"]["name"] == "post-quantum-check"
+    assert pkg_json["name"] == "post-quantum-check"
+    assert pyproject["project"]["version"] == pkg_json["version"]
+
+
+def test_no_legacy_short_name_references_invariant() -> None:
+    legacy_dash = "pqc" + "-check"
+    legacy_under = "pqc" + "_check"
+    proc = subprocess.run(
+        ["git", "ls-files"],
+        cwd=REPO_ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode != 0:
+        return
+    for rel in proc.stdout.splitlines():
+        path = REPO_ROOT / rel
+        if not path.is_file() or rel == "packages/js/package-lock.json":
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        assert legacy_dash not in text, f"Legacy name found in {rel}"
+        assert legacy_under not in text, f"Legacy name found in {rel}"
 
 
 def test_secret_redaction_invariant_across_all_reporters() -> None:

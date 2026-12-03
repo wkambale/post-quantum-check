@@ -225,11 +225,11 @@ describe("runAudit and CLI end-to-end", () => {
 
     const ver = makeIo();
     expect(await runCli(["--version"], ver.io)).toBe(0);
-    expect(ver.getStdout()).toContain("pqc-check 0.1.0");
+    expect(ver.getStdout()).toContain("post-quantum-check 0.1.0");
 
     const help = makeIo();
     expect(await runCli(["--help"], help.io)).toBe(0);
-    expect(help.getStdout()).toContain("Usage: pqc-check");
+    expect(help.getStdout()).toContain("Usage: post-quantum-check");
 
     const polJson = makeIo();
     expect(

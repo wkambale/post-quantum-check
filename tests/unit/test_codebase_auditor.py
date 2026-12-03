@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from pqc_check import CheckStatus, Profile, Severity, scan_codebase
-from pqc_check.cli import main
+from post_quantum_check import CheckStatus, Profile, Severity, scan_codebase
+from post_quantum_check.cli import main
 
 
 def test_scan_codebase_detects_vulnerable_and_pqc_ready_patterns(
@@ -23,7 +23,7 @@ def test_scan_codebase_detects_vulnerable_and_pqc_ready_patterns(
                 "kex = X25519PrivateKey.generate()",
                 "sig = Ed25519PrivateKey.generate()",
                 "old_tls = ssl.PROTOCOL_TLSv1_1",
-                "ignored = hashlib.sha1(b'legacy')  # pqc-check: ignore",
+                "ignored = hashlib.sha1(b'legacy')  # post-quantum-check: ignore",
             ]
         ),
         encoding="utf-8",

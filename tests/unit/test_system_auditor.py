@@ -5,9 +5,15 @@ from collections.abc import Sequence
 
 import pytest
 
-from pqc_check import CheckStatus, CommandRunner, Profile, Severity, audit_system
-from pqc_check.auditors.system import CommandResult, default_command_runner
-from pqc_check.cli import main
+from post_quantum_check import (
+    CheckStatus,
+    CommandRunner,
+    Profile,
+    Severity,
+    audit_system,
+)
+from post_quantum_check.auditors.system import CommandResult, default_command_runner
+from post_quantum_check.cli import main
 
 
 def _fake_runner(
@@ -166,7 +172,7 @@ def test_default_command_runner_and_cli_system_command(
 
     assert main(["system", "--format", "json"]) == 0
     payload = json.loads(capsys.readouterr().out)
-    assert payload["tool"] == "pqc-check"
+    assert payload["tool"] == "post-quantum-check"
     assert len(payload["findings"]) >= 1
 
     assert main(["system", "--format", "text"]) == 0

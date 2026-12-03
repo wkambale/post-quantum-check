@@ -30,7 +30,7 @@ export interface CliIo {
   isTTY?: boolean;
 }
 
-const HELP_TEXT = `Usage: pqc-check <command> [options]
+const HELP_TEXT = `Usage: post-quantum-check <command> [options]
 
 Commands:
   policy                  Display active PQC migration baseline and CNSA 2.0 milestones
@@ -171,7 +171,7 @@ export async function runCli(
   try {
     const { positionals, flags } = parseArgs(argv);
     if (boolFlag(flags, "version")) {
-      io.stdout(`pqc-check ${VERSION}\n`);
+      io.stdout(`post-quantum-check ${VERSION}\n`);
       return 0;
     }
     const command = positionals[0];
@@ -188,7 +188,7 @@ export async function runCli(
         io.stdout(
           `${JSON.stringify(
             {
-              tool: "pqc-check",
+              tool: "post-quantum-check",
               tool_version: VERSION,
               ...spec,
               milestones: CNSA2_MILESTONES.map(([date, milestone]) => ({
@@ -202,7 +202,7 @@ export async function runCli(
         );
       } else {
         const lines = [
-          `pqc-check ${VERSION} policy: ${spec.profile}`,
+          `post-quantum-check ${VERSION} policy: ${spec.profile}`,
           spec.description,
           "",
           `Minimum TLS version : ${spec.min_tls_version}`,
@@ -265,7 +265,7 @@ export async function runCli(
       const plan = buildSshKeygenPlan({
         mode,
         keyPath: strFlag(flags, "output"),
-        comment: strFlag(flags, "comment") ?? "pqc-check",
+        comment: strFlag(flags, "comment") ?? "post-quantum-check",
       });
       if (boolFlag(flags, "apply")) {
         const created = applySshKeygenPlan(plan, {
@@ -311,7 +311,9 @@ export async function runCli(
       return evaluateExitCode(report, parseSeverity(strFlag(flags, "fail-on")));
     }
 
-    io.stderr(`Unknown command '${command}'. Run 'pqc-check --help'.\n`);
+    io.stderr(
+      `Unknown command '${command}'. Run 'post-quantum-check --help'.\n`,
+    );
     return 2;
   } catch (err) {
     io.stderr(`Error: ${err instanceof Error ? err.message : String(err)}\n`);

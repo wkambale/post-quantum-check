@@ -4,10 +4,10 @@ import json
 import re
 from typing import Any
 
-from pqc_check.models import AuditReport, CheckStatus, Finding, Severity
+from post_quantum_check.models import AuditReport, CheckStatus, Finding, Severity
 
 _SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
-_INFO_URI = "https://github.com/wkambale/pqc-check"
+_INFO_URI = "https://github.com/wkambale/post-quantum-check"
 _LINE_SUFFIX_RE = re.compile(r"^(.*):(\d+)$")
 
 
@@ -94,7 +94,7 @@ def render_sarif(report: AuditReport) -> str:
             {
                 "tool": {
                     "driver": {
-                        "name": "pqc-check",
+                        "name": "post-quantum-check",
                         "version": report.tool_version,
                         "informationUri": _INFO_URI,
                         "rules": list(rules_by_id.values()),
