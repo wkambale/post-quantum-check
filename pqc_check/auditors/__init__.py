@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pqc_check.auditors.codebase import scan_codebase
 from pqc_check.auditors.ssh import (
     SshHostProber,
     SshHostProbeResult,
@@ -32,4 +33,5 @@ __all__ = [
     "parse_host_target",
     "parse_ssh_kexinit_payload",
     "probe_ssh_host",
+    "scan_codebase",
 ]

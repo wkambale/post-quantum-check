@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from pqc_check import __version__
+from pqc_check.auditors.codebase import scan_codebase
 from pqc_check.auditors.ssh import audit_ssh
 from pqc_check.auditors.system import audit_system
 from pqc_check.auditors.tls import audit_tls_endpoints
@@ -182,6 +183,35 @@ def build_parser() -> argparse.ArgumentParser:
         help="Allow overwriting an existing key path when --apply is set",
     )
 
+    scan_cmd = subparsers.add_parser(
+        "scan",
+        help="Statically scan source code, infra configs, and dependencies for PQC readiness and CBOM",
+    )
+    scan_cmd.add_argument(
+        "path",
+        nargs="?",
+        default=".",
+        help="Directory or file path to scan (default: .)",
+    )
+    scan_cmd.add_argument(
+        "--profile",
+        choices=[p.value for p in Profile],
+        default=Profile.HYBRID.value,
+        help="Target policy profile (default: hybrid)",
+    )
+    scan_cmd.add_argument(
+        "--format",
+        choices=["text", "json"],
+        default="text",
+        help="Output format (default: text)",
+    )
+    scan_cmd.add_argument(
+        "--fail-on",
+        choices=[s.value for s in Severity],
+        default=None,
+        help="Exit with status 1 if any non-passing finding meets this severity",
+    )
+
     return parser
 
 
@@ -325,4 +355,19 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
         sys.stdout.write(render_ssh_keygen_plan(plan) + "\n")
         return 0
+    if args.command == "scan":
+        profile = Profile(args.profile)
+        findings, assets = scan_codebase(args.path, profile=profile)
+        report = AuditReport(
+            tool_version=__version__,
+            profile=profile,
+            findings=findings,
+            assets=assets,
+        )
+        if args.format == "json":
+            sys.stdout.write(json.dumps(report.to_dict(), indent=2) + "\n")
+        else:
+            sys.stdout.write(_render_report_text(report) + "\n")
+        fail_on = Severity(args.fail_on) if args.fail_on else None
+        return evaluate_exit_code(report, fail_on)
     return 2
