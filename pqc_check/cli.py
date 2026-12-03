@@ -1,0 +1,103 @@
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections.abc import Sequence
+
+from pqc_check import __version__
+from pqc_check.models import AuditReport, Profile, Severity
+from pqc_check.policy import CNSA2_MILESTONES, get_policy
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="pqc-check",
+        description=(
+            "Post-Quantum Check: readiness auditor, CBOM generator, and hybrid "
+            "migration toolkit for ML-KEM, ML-DSA, AES-256-GCM, and X25519MLKEM768."
+        ),
+    )
+    parser.add_argument(
+        "--version", action="version", version=f"%(prog)s {__version__}"
+    )
+
+    subparsers = parser.add_subparsers(dest="command")
+
+    policy_cmd = subparsers.add_parser(
+        "policy",
+        help="Display active PQC migration baseline and NSA CNSA 2.0 milestones",
+    )
+    policy_cmd.add_argument(
+        "--profile",
+        choices=[p.value for p in Profile],
+        default=Profile.HYBRID.value,
+        help="Target policy profile (default: hybrid)",
+    )
+    policy_cmd.add_argument(
+        "--format",
+        choices=["text", "json"],
+        default="text",
+        help="Output format (default: text)",
+    )
+
+    return parser
+
+
+def _render_policy_text(profile: Profile) -> str:
+    spec = get_policy(profile)
+    lines = [
+        f"pqc-check {__version__} policy: {spec.profile.value}",
+        spec.description,
+        "",
+        f"Minimum TLS version : {spec.min_tls_version}",
+        f"Preferred TLS groups: {', '.join(spec.preferred_tls_groups)}",
+        f"Preferred KEM       : {spec.preferred_kem}",
+        f"Preferred DSA       : {spec.preferred_dsa}",
+        f"Preferred symmetric : {', '.join(spec.preferred_symmetric)}",
+        f"Preferred SSH KEX   : {', '.join(spec.preferred_ssh_kex)}",
+        "",
+        "NSA CNSA 2.0 milestones:",
+    ]
+    for date_str, desc in CNSA2_MILESTONES:
+        lines.append(f"  - {date_str}: {desc}")
+    return "\n".join(lines)
+
+
+def _policy_to_dict(profile: Profile) -> dict[str, object]:
+    spec = get_policy(profile)
+    return {
+        "tool": "pqc-check",
+        "tool_version": __version__,
+        "profile": spec.profile.value,
+        "description": spec.description,
+        "min_tls_version": spec.min_tls_version,
+        "preferred_tls_groups": list(spec.preferred_tls_groups),
+        "preferred_kem": spec.preferred_kem,
+        "preferred_dsa": spec.preferred_dsa,
+        "preferred_symmetric": list(spec.preferred_symmetric),
+        "preferred_ssh_kex": list(spec.preferred_ssh_kex),
+        "milestones": [{"date": d, "milestone": m} for d, m in CNSA2_MILESTONES],
+    }
+
+
+def evaluate_exit_code(report: AuditReport, fail_on: Severity | None) -> int:
+    if fail_on is not None and report.has_failures(fail_on):
+        return 1
+    return 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.command is None:
+        parser.print_help()
+        return 0
+    if args.command == "policy":
+        profile = Profile(args.profile)
+        if args.format == "json":
+            sys.stdout.write(json.dumps(_policy_to_dict(profile), indent=2) + "\n")
+        else:
+            sys.stdout.write(_render_policy_text(profile) + "\n")
+        return 0
+    return 2

@@ -1,0 +1,25 @@
+name: Bug report
+description: Report a bug or false positive in pqc-check
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Description
+      description: Clear description of the bug or unexpected audit result
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Command run, target OS, OpenSSL/OpenSSH version, and minimal anonymized snippet
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What you expected pqc-check to report or do
+    validations:
+      required: true

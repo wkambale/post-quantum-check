@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Node.js / JS package
+node_modules/
+packages/js/dist/
+packages/js/coverage/
+packages/js/node_modules/
+
+# Docs build
+site/
+
+# Secrets & local artifacts
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.p8
+*.jks
+*.crt
+*.der
+*.sarif
+cbom.json
+
+# OS
+.DS_Store
+Thumbs.db
