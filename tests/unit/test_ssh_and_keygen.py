@@ -279,7 +279,10 @@ def test_ssh_keygen_plan_apply_and_cli(
     assert out_json["tool"] == "pqc-check"
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="bash not available")
+@pytest.mark.skipif(
+    os.name != "posix" or shutil.which("bash") is None,
+    reason="POSIX bash syntax check",
+)
 def test_standalone_shell_scripts_pass_bash_syntax_check() -> None:
     repo_root = Path(__file__).resolve().parents[2]
     scripts = sorted((repo_root / "scripts").glob("*.sh"))
