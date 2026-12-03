@@ -3,6 +3,7 @@ from __future__ import annotations
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _package_version
 
+from pqc_check.auditors import CommandResult, CommandRunner, audit_system
 from pqc_check.models import (
     AuditReport,
     CheckStatus,
@@ -38,6 +39,8 @@ __all__ = [
     "AlgorithmAssessment",
     "AuditReport",
     "CheckStatus",
+    "CommandResult",
+    "CommandRunner",
     "CryptoAsset",
     "Finding",
     "PolicySpec",
@@ -46,6 +49,7 @@ __all__ = [
     "Urgency",
     "__version__",
     "assess_algorithm",
+    "audit_system",
     "get_policy",
     "parse_semver",
     "redact_metadata",

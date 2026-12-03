@@ -6,6 +6,7 @@ import sys
 from collections.abc import Sequence
 
 from pqc_check import __version__
+from pqc_check.auditors.system import audit_system
 from pqc_check.models import AuditReport, Profile, Severity
 from pqc_check.policy import CNSA2_MILESTONES, get_policy
 
@@ -39,6 +40,29 @@ def build_parser() -> argparse.ArgumentParser:
         choices=["text", "json"],
         default="text",
         help="Output format (default: text)",
+    )
+
+    system_cmd = subparsers.add_parser(
+        "system",
+        help="Audit local OpenSSL, OpenSSH, and developer runtimes for PQC readiness",
+    )
+    system_cmd.add_argument(
+        "--profile",
+        choices=[p.value for p in Profile],
+        default=Profile.HYBRID.value,
+        help="Target policy profile (default: hybrid)",
+    )
+    system_cmd.add_argument(
+        "--format",
+        choices=["text", "json"],
+        default="text",
+        help="Output format (default: text)",
+    )
+    system_cmd.add_argument(
+        "--fail-on",
+        choices=[s.value for s in Severity],
+        default=None,
+        help="Exit with status 1 if any non-passing finding meets this severity",
     )
 
     return parser
@@ -87,6 +111,23 @@ def evaluate_exit_code(report: AuditReport, fail_on: Severity | None) -> int:
     return 0
 
 
+def _render_report_text(report: AuditReport) -> str:
+    summary = report.summary()
+    lines = [
+        f"pqc-check {report.tool_version} ({report.profile.value} profile) | readiness score: {summary['readiness_score']}/100",
+        "",
+    ]
+    for finding in report.findings:
+        tag = (
+            f"[{finding.status.value.upper():4s}][{finding.severity.value.upper():8s}]"
+        )
+        lines.append(f"{tag} {finding.id} {finding.title} ({finding.target})")
+        lines.append(f"  {finding.message}")
+        if finding.status.value in ("warn", "fail"):
+            lines.append(f"  Fix: {finding.remediation}")
+    return "\n".join(lines)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -100,4 +141,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             sys.stdout.write(_render_policy_text(profile) + "\n")
         return 0
+    if args.command == "system":
+        profile = Profile(args.profile)
+        findings, assets = audit_system(profile=profile)
+        report = AuditReport(
+            tool_version=__version__,
+            profile=profile,
+            findings=findings,
+            assets=assets,
+        )
+        if args.format == "json":
+            sys.stdout.write(json.dumps(report.to_dict(), indent=2) + "\n")
+        else:
+            sys.stdout.write(_render_report_text(report) + "\n")
+        fail_on = Severity(args.fail_on) if args.fail_on else None
+        return evaluate_exit_code(report, fail_on)
     return 2
