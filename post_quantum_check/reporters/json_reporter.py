@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from pqc_check.models import AuditReport
+from post_quantum_check.models import AuditReport
 
 
 def render_json(report: AuditReport) -> str:

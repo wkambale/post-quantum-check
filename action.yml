@@ -49,10 +49,10 @@ inputs:
 outputs:
   report-path:
     description: "Path to the generated report file if output was provided."
-    value: ${{ steps.run-pqc-check.outputs.report-path }}
+    value: ${{ steps.run-post-quantum-check.outputs.report-path }}
   exit-code:
-    description: "Exit code returned by pqc-check."
-    value: ${{ steps.run-pqc-check.outputs.exit-code }}
+    description: "Exit code returned by post-quantum-check."
+    value: ${{ steps.run-post-quantum-check.outputs.exit-code }}
 
 runs:
   using: "composite"
@@ -62,12 +62,12 @@ runs:
       with:
         python-version: ${{ inputs.python-version }}
 
-    - name: Install pqc-check (zero runtime dependencies)
+    - name: Install post-quantum-check (zero runtime dependencies)
       shell: bash
       run: pip install --no-deps --quiet "${{ github.action_path }}"
 
-    - name: Run pqc-check
-      id: run-pqc-check
+    - name: Run post-quantum-check
+      id: run-post-quantum-check
       shell: bash
       env:
         PQC_COMMAND: ${{ inputs.command }}
@@ -105,7 +105,7 @@ runs:
           fi
         fi
 
-        pqc-check "${args[@]}"
+        post-quantum-check "${args[@]}"
         status=$?
         echo "exit-code=${status}" >> "${GITHUB_OUTPUT}"
         echo "report-path=${PQC_OUTPUT}" >> "${GITHUB_OUTPUT}"

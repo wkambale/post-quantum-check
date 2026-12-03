@@ -9,7 +9,7 @@ Dry-run by default. Pass -Apply to generate a new SSH key without overwriting ex
 param(
     [ValidateSet("ed25519", "hybrid")]
     [string]$Mode = "ed25519",
-    [string]$Comment = "pqc-check-windows",
+    [string]$Comment = "post-quantum-check-windows",
     [switch]$Apply
 )
 

@@ -1,21 +1,21 @@
 # Codebase and CBOM scanning
 
-`pqc-check scan [path]` statically discovers cryptographic algorithms, reverse-proxy TLS settings, and crypto library versions without executing repository code, producing both prioritized findings and a CycloneDX 1.6 Cryptographic Bill of Materials (CBOM).
+`post-quantum-check scan [path]` statically discovers cryptographic algorithms, reverse-proxy TLS settings, and crypto library versions without executing repository code, producing both prioritized findings and a CycloneDX 1.6 Cryptographic Bill of Materials (CBOM).
 
 ## Running a codebase scan
 
 ```bash
 # Terminal summary
-pqc-check scan .
+post-quantum-check scan .
 
 # Export CycloneDX 1.6 CBOM JSON
-pqc-check scan . --format cyclonedx --output cbom.json
+post-quantum-check scan . --format cyclonedx --output cbom.json
 
 # Export SARIF 2.1.0 for GitHub Code Scanning
-pqc-check scan . --format sarif --output pqc-report.sarif --fail-on high
+post-quantum-check scan . --format sarif --output pqc-report.sarif --fail-on high
 ```
 
-## What `pqc-check scan` detects
+## What `post-quantum-check scan` detects
 
 ### Source code and reverse-proxy patterns
 
@@ -56,7 +56,7 @@ To suppress a single unavoidable line (for example, an external gateway protocol
 ```python
 import hashlib
 
-legacy_checksum = hashlib.sha1(b"non-cryptographic-etag").hexdigest()  # pqc-check: ignore
+legacy_checksum = hashlib.sha1(b"non-cryptographic-etag").hexdigest()  # post-quantum-check: ignore
 ```
 
 ## Safety boundaries

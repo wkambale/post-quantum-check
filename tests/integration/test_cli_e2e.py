@@ -6,14 +6,14 @@ from pathlib import Path
 
 import pytest
 
-from pqc_check import (
+from post_quantum_check import (
     CommandResult,
     Profile,
     SshHostProbeResult,
     TlsProbeResult,
     run_audit,
 )
-from pqc_check.cli import main
+from post_quantum_check.cli import main
 
 
 def test_run_audit_combines_all_auditors_deterministically(tmp_path: Path) -> None:
@@ -172,7 +172,7 @@ def test_dockerfile_and_github_action_present_and_hardened() -> None:
     dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
     assert "FROM python:3.12-slim" in dockerfile
     assert "USER pqc" in dockerfile
-    assert 'ENTRYPOINT ["pqc-check"]' in dockerfile
+    assert 'ENTRYPOINT ["post-quantum-check"]' in dockerfile
 
     action_yml = (root / "action.yml").read_text(encoding="utf-8")
     assert 'using: "composite"' in action_yml

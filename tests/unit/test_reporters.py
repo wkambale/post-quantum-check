@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from pqc_check import (
+from post_quantum_check import (
     AuditReport,
     CheckStatus,
     CryptoAsset,
@@ -141,7 +141,7 @@ def test_json_and_markdown_reporters() -> None:
     report = _sample_report()
 
     parsed = json.loads(render_json(report))
-    assert parsed["tool"] == "pqc-check"
+    assert parsed["tool"] == "post-quantum-check"
     assert parsed["profile"] == "hybrid"
     assert len(parsed["findings"]) == 4
     assert len(parsed["assets"]) == 5
@@ -166,7 +166,7 @@ def test_cyclonedx_cbom_reporter() -> None:
     assert bom["bomFormat"] == "CycloneDX"
     assert bom["specVersion"] == "1.6"
     assert bom["serialNumber"].startswith("urn:uuid:")
-    assert bom["metadata"]["tools"]["components"][0]["name"] == "pqc-check"
+    assert bom["metadata"]["tools"]["components"][0]["name"] == "post-quantum-check"
     assert len(bom["components"]) == 5
 
     by_name = {c["name"]: c for c in bom["components"]}
@@ -197,7 +197,7 @@ def test_sarif_reporter_maps_severities_and_skips_pass() -> None:
 
     assert sarif["version"] == "2.1.0"
     run = sarif["runs"][0]
-    assert run["tool"]["driver"]["name"] == "pqc-check"
+    assert run["tool"]["driver"]["name"] == "post-quantum-check"
     # PASS finding is excluded from SARIF alerts
     assert len(run["results"]) == 3
 
@@ -221,7 +221,7 @@ def test_render_report_dispatch_and_error() -> None:
     report = _sample_report()
     assert "\033[" not in render_report(report, "text", color=True)
     assert "\033[" in render_report(report, "terminal", color=True)
-    assert json.loads(render_report(report, "json"))["tool"] == "pqc-check"
+    assert json.loads(render_report(report, "json"))["tool"] == "post-quantum-check"
     assert "# Post-Quantum Check report" in render_report(report, "markdown")
     assert json.loads(render_report(report, "cyclonedx"))["bomFormat"] == "CycloneDX"
     assert json.loads(render_report(report, "sarif"))["version"] == "2.1.0"

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from pqc_check import (
+from post_quantum_check import (
     CheckStatus,
     CommandRunner,
     Profile,
@@ -23,13 +23,13 @@ from pqc_check import (
     build_ssh_keygen_plan,
     render_ssh_keygen_plan,
 )
-from pqc_check.auditors.ssh import (
+from post_quantum_check.auditors.ssh import (
     evaluate_ssh_host_probe,
     parse_ssh_kexinit_payload,
     probe_ssh_host,
 )
-from pqc_check.auditors.system import CommandResult
-from pqc_check.cli import main
+from post_quantum_check.auditors.system import CommandResult
+from post_quantum_check.cli import main
 
 
 def _make_ssh_name_list(items: Sequence[str]) -> bytes:
@@ -276,7 +276,7 @@ def test_ssh_keygen_plan_apply_and_cli(
     # CLI ssh audit on tmp_path
     assert main(["ssh", "--ssh-dir", str(tmp_path), "--format", "json"]) == 0
     out_json = json.loads(capsys.readouterr().out)
-    assert out_json["tool"] == "pqc-check"
+    assert out_json["tool"] == "post-quantum-check"
 
 
 @pytest.mark.skipif(

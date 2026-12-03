@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Post-Quantum Check (pqc-check) standalone zero-install readiness probe for macOS and Linux.
+# Post-Quantum Check (post-quantum-check) standalone zero-install readiness probe for macOS and Linux.
 # Read-only: inspects OpenSSL, OpenSSH, runtimes, ~/.ssh keys, and optional TLS hosts.
 
 echo "=== Post-Quantum Check (standalone POSIX audit) ==="
@@ -82,5 +82,5 @@ if [ "$#" -gt 0 ] && command -v openssl >/dev/null 2>&1; then
     echo "    ${group:-Group: unknown}"
   done
 else
-  echo "  Tip: pass hostnames as arguments to probe live TLS (e.g. ./scripts/pqc-check.sh cloudflare.com)"
+  echo "  Tip: pass hostnames as arguments to probe live TLS (e.g. ./scripts/post-quantum-check.sh cloudflare.com)"
 fi

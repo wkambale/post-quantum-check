@@ -4,7 +4,7 @@ import json
 import uuid
 from typing import Any
 
-from pqc_check.models import AuditReport, CryptoAsset, redact_sensitive_text
+from post_quantum_check.models import AuditReport, CryptoAsset, redact_sensitive_text
 
 _CDX_NAMESPACE = uuid.UUID("c4b7f8c2-9d6a-4f38-88f1-9c7e4e21a001")
 
@@ -58,19 +58,22 @@ def _asset_to_component(asset: CryptoAsset, index: int) -> dict[str, Any]:
         }
 
     properties: list[dict[str, str]] = [
-        {"name": "pqc-check:asset-type", "value": asset.asset_type},
-        {"name": "pqc-check:primitive", "value": asset.primitive},
-        {"name": "pqc-check:location", "value": safe_location},
+        {"name": "post-quantum-check:asset-type", "value": asset.asset_type},
+        {"name": "post-quantum-check:primitive", "value": asset.primitive},
+        {"name": "post-quantum-check:location", "value": safe_location},
         {
-            "name": "pqc-check:quantum-safe",
+            "name": "post-quantum-check:quantum-safe",
             "value": "true" if asset.quantum_safe else "false",
         },
-        {"name": "pqc-check:hybrid", "value": "true" if asset.hybrid else "false"},
+        {
+            "name": "post-quantum-check:hybrid",
+            "value": "true" if asset.hybrid else "false",
+        },
     ]
     if asset.recommended_replacement:
         properties.append(
             {
-                "name": "pqc-check:recommended-replacement",
+                "name": "post-quantum-check:recommended-replacement",
                 "value": redact_sensitive_text(asset.recommended_replacement),
             }
         )
@@ -110,15 +113,15 @@ def render_cyclonedx(report: AuditReport) -> str:
                 "components": [
                     {
                         "type": "application",
-                        "name": "pqc-check",
+                        "name": "post-quantum-check",
                         "version": report.tool_version,
                     }
                 ]
             },
             "properties": [
-                {"name": "pqc-check:profile", "value": report.profile.value},
+                {"name": "post-quantum-check:profile", "value": report.profile.value},
                 {
-                    "name": "pqc-check:readiness-score",
+                    "name": "post-quantum-check:readiness-score",
                     "value": str(summary["readiness_score"]),
                 },
             ],

@@ -1,8 +1,8 @@
-site_name: Post-Quantum Check (pqc-check)
+site_name: Post-Quantum Check (post-quantum-check)
 site_description: Post-quantum cryptography readiness auditor, CBOM generator, and hybrid migration toolkit for ML-KEM, ML-DSA, AES-256-GCM, and X25519MLKEM768
-site_url: https://wkambale.github.io/pqc-check/
-repo_url: https://github.com/wkambale/pqc-check
-repo_name: wkambale/pqc-check
+site_url: https://wkambale.github.io/post-quantum-check/
+repo_url: https://github.com/wkambale/post-quantum-check
+repo_name: wkambale/post-quantum-check
 
 theme:
   name: material

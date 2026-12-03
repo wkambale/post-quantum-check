@@ -54,7 +54,7 @@ export function renderTerminal(report: AuditReport, color = true): string {
     score >= 80 ? ANSI_GREEN : score >= 50 ? ANSI_YELLOW : ANSI_RED;
 
   const lines: string[] = [
-    `${style(`pqc-check ${report.tool_version} (${report.profile} profile)`, ANSI_BOLD, color)} | readiness score: ${style(`${score}/100`, ANSI_BOLD + scoreColor, color)}`,
+    `${style(`post-quantum-check ${report.tool_version} (${report.profile} profile)`, ANSI_BOLD, color)} | readiness score: ${style(`${score}/100`, ANSI_BOLD + scoreColor, color)}`,
     `Summary: ${summary.by_status.pass} pass, ${summary.by_status.warn} warn, ${summary.by_status.fail} fail, ${summary.by_status.skip} skip | CBOM assets: ${summary.total_assets}`,
     `Severities: critical=${summary.by_severity.critical}, high=${summary.by_severity.high}, medium=${summary.by_severity.medium}, low=${summary.by_severity.low}, info=${summary.by_severity.info}`,
     "",
@@ -230,18 +230,21 @@ function assetToCdxComponent(
   }
 
   const properties: Array<{ name: string; value: string }> = [
-    { name: "pqc-check:asset-type", value: asset.asset_type },
-    { name: "pqc-check:primitive", value: asset.primitive },
-    { name: "pqc-check:location", value: safeLocation },
+    { name: "post-quantum-check:asset-type", value: asset.asset_type },
+    { name: "post-quantum-check:primitive", value: asset.primitive },
+    { name: "post-quantum-check:location", value: safeLocation },
     {
-      name: "pqc-check:quantum-safe",
+      name: "post-quantum-check:quantum-safe",
       value: asset.quantum_safe ? "true" : "false",
     },
-    { name: "pqc-check:hybrid", value: asset.hybrid ? "true" : "false" },
+    {
+      name: "post-quantum-check:hybrid",
+      value: asset.hybrid ? "true" : "false",
+    },
   ];
   if (asset.recommended_replacement) {
     properties.push({
-      name: "pqc-check:recommended-replacement",
+      name: "post-quantum-check:recommended-replacement",
       value: redactSensitiveText(asset.recommended_replacement),
     });
   }
@@ -271,15 +274,15 @@ export function renderCycloneDx(report: AuditReport): string {
         components: [
           {
             type: "application",
-            name: "pqc-check",
+            name: "post-quantum-check",
             version: report.tool_version,
           },
         ],
       },
       properties: [
-        { name: "pqc-check:profile", value: report.profile },
+        { name: "post-quantum-check:profile", value: report.profile },
         {
-          name: "pqc-check:readiness-score",
+          name: "post-quantum-check:readiness-score",
           value: String(report.summary.readiness_score),
         },
       ],
@@ -364,9 +367,9 @@ export function renderSarif(report: AuditReport): string {
         {
           tool: {
             driver: {
-              name: "pqc-check",
+              name: "post-quantum-check",
               version: report.tool_version,
-              informationUri: "https://github.com/wkambale/pqc-check",
+              informationUri: "https://github.com/wkambale/post-quantum-check",
               rules: Array.from(rulesById.values()),
             },
           },

@@ -12,9 +12,9 @@ Security updates are provided for the latest minor release on the `main` branch.
 
 Please do not open a public GitHub issue for security vulnerabilities.
 
-Instead, report vulnerabilities privately through GitHub Security Advisories for `wkambale/pqc-check`. Include:
+Instead, report vulnerabilities privately through GitHub Security Advisories for `wkambale/post-quantum-check`. Include:
 
-- Affected component (`pqc_check`, `packages/js`, `scripts/`, or `action.yml`)
+- Affected component (`post_quantum_check`, `packages/js`, `scripts/`, or `action.yml`)
 - Steps to reproduce and potential security impact
 - Suggested fix or mitigation, if available
 

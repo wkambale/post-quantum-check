@@ -3,7 +3,7 @@ requires = ["hatchling>=1.27,<2"]
 build-backend = "hatchling.build"
 
 [project]
-name = "pqc-check"
+name = "post-quantum-check"
 version = "0.1.0"
 description = "Post-Quantum Check: readiness auditor, CBOM generator, and hybrid migration toolkit for ML-KEM, ML-DSA, AES-256-GCM, and X25519MLKEM768"
 readme = "README.md"
@@ -63,13 +63,13 @@ release = [
 ]
 
 [project.scripts]
-pqc-check = "pqc_check.cli:main"
+post-quantum-check = "post_quantum_check.cli:main"
 
 [project.urls]
-Homepage = "https://wkambale.github.io/pqc-check/"
-Repository = "https://github.com/wkambale/pqc-check"
-Documentation = "https://wkambale.github.io/pqc-check/"
-Changelog = "https://github.com/wkambale/pqc-check/blob/main/CHANGELOG.md"
+Homepage = "https://wkambale.github.io/post-quantum-check/"
+Repository = "https://github.com/wkambale/post-quantum-check"
+Documentation = "https://wkambale.github.io/post-quantum-check/"
+Changelog = "https://github.com/wkambale/post-quantum-check/blob/main/CHANGELOG.md"
 
 [tool.mypy]
 strict = true
@@ -98,7 +98,7 @@ ignore = ["E501", "S105", "S106", "S404", "S603"]
 testpaths = ["tests"]
 
 [tool.coverage.run]
-source = ["pqc_check"]
+source = ["post_quantum_check"]
 
 [tool.coverage.report]
 fail_under = 90
@@ -107,11 +107,11 @@ fail_under = 90
 profile = "black"
 
 [tool.hatch.build.targets.wheel]
-packages = ["pqc_check"]
+packages = ["post_quantum_check"]
 
 [tool.hatch.build.targets.sdist]
 include = [
-    "/pqc_check",
+    "/post_quantum_check",
     "/scripts",
     "/tests",
     "/README.md",

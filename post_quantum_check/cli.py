@@ -7,16 +7,16 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from pqc_check import __version__
-from pqc_check.audit import run_audit
-from pqc_check.auditors.codebase import scan_codebase
-from pqc_check.auditors.ssh import audit_ssh
-from pqc_check.auditors.system import audit_system
-from pqc_check.auditors.tls import audit_tls_endpoints
-from pqc_check.models import AuditReport, Profile, Severity
-from pqc_check.policy import CNSA2_MILESTONES, get_policy
-from pqc_check.reporters import REPORT_FORMATS, render_report
-from pqc_check.ssh_keygen import (
+from post_quantum_check import __version__
+from post_quantum_check.audit import run_audit
+from post_quantum_check.auditors.codebase import scan_codebase
+from post_quantum_check.auditors.ssh import audit_ssh
+from post_quantum_check.auditors.system import audit_system
+from post_quantum_check.auditors.tls import audit_tls_endpoints
+from post_quantum_check.models import AuditReport, Profile, Severity
+from post_quantum_check.policy import CNSA2_MILESTONES, get_policy
+from post_quantum_check.reporters import REPORT_FORMATS, render_report
+from post_quantum_check.ssh_keygen import (
     apply_ssh_keygen_plan,
     build_ssh_keygen_plan,
     render_ssh_keygen_plan,
@@ -60,7 +60,7 @@ def _add_report_arguments(
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="pqc-check",
+        prog="post-quantum-check",
         description=(
             "Post-Quantum Check: readiness auditor, CBOM generator, and hybrid "
             "migration toolkit for ML-KEM, ML-DSA, AES-256-GCM, and X25519MLKEM768."
@@ -156,8 +156,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     keygen_cmd.add_argument(
         "--comment",
-        default="pqc-check",
-        help="Key comment (default: pqc-check)",
+        default="post-quantum-check",
+        help="Key comment (default: post-quantum-check)",
     )
     keygen_cmd.add_argument(
         "--apply",
@@ -248,7 +248,7 @@ def build_parser() -> argparse.ArgumentParser:
 def _render_policy_text(profile: Profile) -> str:
     spec = get_policy(profile)
     lines = [
-        f"pqc-check {__version__} policy: {spec.profile.value}",
+        f"post-quantum-check {__version__} policy: {spec.profile.value}",
         spec.description,
         "",
         f"Minimum TLS version : {spec.min_tls_version}",
@@ -268,7 +268,7 @@ def _render_policy_text(profile: Profile) -> str:
 def _policy_to_dict(profile: Profile) -> dict[str, object]:
     spec = get_policy(profile)
     return {
-        "tool": "pqc-check",
+        "tool": "post-quantum-check",
         "tool_version": __version__,
         "profile": spec.profile.value,
         "description": spec.description,

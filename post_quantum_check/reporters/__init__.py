@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from pqc_check.models import AuditReport
-from pqc_check.reporters.cyclonedx import render_cyclonedx
-from pqc_check.reporters.json_reporter import render_json
-from pqc_check.reporters.markdown import render_markdown
-from pqc_check.reporters.sarif import render_sarif
-from pqc_check.reporters.terminal import render_terminal
+from post_quantum_check.models import AuditReport
+from post_quantum_check.reporters.cyclonedx import render_cyclonedx
+from post_quantum_check.reporters.json_reporter import render_json
+from post_quantum_check.reporters.markdown import render_markdown
+from post_quantum_check.reporters.sarif import render_sarif
+from post_quantum_check.reporters.terminal import render_terminal
 
 REPORT_FORMATS: tuple[str, ...] = (
     "terminal",

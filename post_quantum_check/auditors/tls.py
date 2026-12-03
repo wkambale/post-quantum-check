@@ -9,7 +9,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from urllib.parse import urlparse
 
-from pqc_check.models import (
+from post_quantum_check.models import (
     CheckStatus,
     CryptoAsset,
     Finding,
@@ -17,7 +17,7 @@ from pqc_check.models import (
     Severity,
     Urgency,
 )
-from pqc_check.policy import get_policy, parse_semver, version_at_least
+from post_quantum_check.policy import get_policy, parse_semver, version_at_least
 
 _HOST_SAFE_RE = re.compile(r"^[A-Za-z0-9.\-:\[\]]+$")
 _PROTOCOL_RE = re.compile(r"(?:Protocol(?:\s+version)?\s*:\s*)(TLSv[\d.]+|SSLv[\d.]+)")
@@ -434,7 +434,7 @@ def evaluate_tls_probe(
                     "Used Python stdlib ssl fallback because OpenSSL 3.5+ CLI was unavailable; "
                     "X25519MLKEM768 negotiation could not be actively tested."
                 ),
-                remediation="Install OpenSSL 3.5+ on the scanning host and re-run `pqc-check tls`.",
+                remediation="Install OpenSSL 3.5+ on the scanning host and re-run `post-quantum-check tls`.",
             )
         )
 

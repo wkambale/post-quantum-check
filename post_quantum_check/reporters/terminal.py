@@ -1,6 +1,12 @@
 from __future__ import annotations
 
-from pqc_check.models import AuditReport, CheckStatus, Finding, Severity, Urgency
+from post_quantum_check.models import (
+    AuditReport,
+    CheckStatus,
+    Finding,
+    Severity,
+    Urgency,
+)
 
 _ANSI_RESET = "\033[0m"
 _ANSI_BOLD = "\033[1m"
@@ -64,7 +70,7 @@ def render_terminal(report: AuditReport, *, color: bool = True) -> str:
     by_sev = summary["by_severity"]
 
     banner = _style(
-        f"pqc-check {report.tool_version} ({report.profile.value} profile)",
+        f"post-quantum-check {report.tool_version} ({report.profile.value} profile)",
         _ANSI_BOLD,
         color=color,
     )

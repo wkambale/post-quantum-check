@@ -5,7 +5,7 @@ import * as path from "node:path";
 import type { CommandRunner } from "./auditors/system.js";
 import { defaultCommandRunner } from "./auditors/system.js";
 
-export const HARDENED_SSH_CONFIG_BLOCK = `# Post-Quantum Check (pqc-check) hybrid SSH client hardening
+export const HARDENED_SSH_CONFIG_BLOCK = `# Post-Quantum Check (post-quantum-check) hybrid SSH client hardening
 Host *
     KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,curve25519-sha256
     Ciphers aes256-gcm@openssh.com,chacha20-poly1305@openssh.com
@@ -48,7 +48,7 @@ export function buildSshKeygenPlan(options?: {
   runner?: CommandRunner;
 }): SshKeygenPlan {
   const mode = options?.mode ?? "auto";
-  const comment = options?.comment ?? "pqc-check";
+  const comment = options?.comment ?? "post-quantum-check";
   const supportsHybrid = detectHybridKeySupport(options?.runner);
 
   let keyType: string;

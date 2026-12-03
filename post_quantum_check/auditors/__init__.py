@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from pqc_check.auditors.codebase import scan_codebase
-from pqc_check.auditors.ssh import (
+from post_quantum_check.auditors.codebase import scan_codebase
+from post_quantum_check.auditors.ssh import (
     SshHostProber,
     SshHostProbeResult,
     audit_ssh,
@@ -9,8 +9,12 @@ from pqc_check.auditors.ssh import (
     parse_ssh_kexinit_payload,
     probe_ssh_host,
 )
-from pqc_check.auditors.system import CommandResult, CommandRunner, audit_system
-from pqc_check.auditors.tls import (
+from post_quantum_check.auditors.system import (
+    CommandResult,
+    CommandRunner,
+    audit_system,
+)
+from post_quantum_check.auditors.tls import (
     TlsProber,
     TlsProbeResult,
     audit_tls_endpoints,

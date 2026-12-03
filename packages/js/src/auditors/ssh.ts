@@ -88,7 +88,7 @@ export function probeSshHost(
     };
 
     const socket = net.createConnection({ host, port }, () => {
-      socket.write("SSH-2.0-pqc-check_0.1\r\n");
+      socket.write("SSH-2.0-post-quantum-check_0.1\r\n");
     });
 
     socket.setTimeout(timeoutMs, () => {
@@ -313,7 +313,7 @@ function auditLocalKeys(
           algorithm: firstToken,
           message: `Public key ${fname} uses legacy ${firstToken}.`,
           remediation:
-            "Generate a replacement key using `pqc-check ssh-keygen` (hybrid ML-DSA+Ed25519 on OpenSSH 10.4+ or Ed25519).",
+            "Generate a replacement key using `post-quantum-check ssh-keygen` (hybrid ML-DSA+Ed25519 on OpenSSH 10.4+ or Ed25519).",
         }),
       );
     } else if (isEd25519) {

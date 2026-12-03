@@ -8,7 +8,7 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-from pqc_check.models import (
+from post_quantum_check.models import (
     CheckStatus,
     CryptoAsset,
     Finding,
@@ -16,7 +16,7 @@ from pqc_check.models import (
     Severity,
     Urgency,
 )
-from pqc_check.policy import get_policy, parse_semver, version_at_least
+from post_quantum_check.policy import get_policy, parse_semver, version_at_least
 
 _MAX_SCAN_FILE_BYTES = 512 * 1024  # 512 KiB per file
 _SKIP_DIRS = frozenset(
@@ -79,7 +79,7 @@ _CONFIG_FILENAMES = frozenset(
         "openssl.cnf",
     }
 )
-_IGNORE_MARKER = "pqc-check: ignore"
+_IGNORE_MARKER = "post-quantum-check: ignore"
 
 
 @dataclass(frozen=True)
@@ -187,7 +187,7 @@ _PATTERN_RULES: tuple[_PatternRule, ...] = (
         message="Detected RSA cryptographic primitive vulnerable to Shor's algorithm.",
         remediation=(
             "Migrate key encapsulation/encryption to ML-KEM-768/1024 + AES-256-GCM "
-            "and digital signatures to ML-DSA-65/87 (add `# pqc-check: ignore` if mandated by an external legacy gateway)."
+            "and digital signatures to ML-DSA-65/87 (add `# post-quantum-check: ignore` if mandated by an external legacy gateway)."
         ),
         recommended_replacement="ML-KEM-768/1024 + ML-DSA-65/87",
     ),

@@ -183,7 +183,7 @@ class CryptoAsset:
 
 @dataclass
 class AuditReport:
-    """Aggregated, deterministic result of one or more pqc-check auditors."""
+    """Aggregated, deterministic result of one or more post-quantum-check auditors."""
 
     tool_version: str
     profile: Profile
@@ -237,7 +237,7 @@ class AuditReport:
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "tool": "pqc-check",
+            "tool": "post-quantum-check",
             "tool_version": self.tool_version,
             "profile": self.profile.value,
             "generated_at": self.generated_at,

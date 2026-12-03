@@ -6,7 +6,7 @@ set -euo pipefail
 
 APPLY=0
 MODE="ed25519"
-COMMENT="pqc-check-macos"
+COMMENT="post-quantum-check-macos"
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -17,7 +17,7 @@ while [ "$#" -gt 0 ]; do
       ;;
     --comment)
       shift
-      COMMENT="${1:-pqc-check-macos}"
+      COMMENT="${1:-post-quantum-check-macos}"
       ;;
     *)
       echo "Usage: $0 [--mode ed25519|hybrid] [--comment LABEL] [--apply]" >&2

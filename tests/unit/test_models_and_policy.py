@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from pqc_check import (
+from post_quantum_check import (
     CNSA2_MILESTONES,
     AuditReport,
     CheckStatus,
@@ -21,7 +21,7 @@ from pqc_check import (
     redact_sensitive_text,
     version_at_least,
 )
-from pqc_check.cli import evaluate_exit_code, main
+from post_quantum_check.cli import evaluate_exit_code, main
 
 
 def test_policy_profiles_and_version_helpers() -> None:
@@ -140,7 +140,7 @@ def test_finding_secret_redaction_and_report_scoring() -> None:
     assert evaluate_exit_code(report, None) == 0
 
     serialized = report.to_dict()
-    assert serialized["tool"] == "pqc-check"
+    assert serialized["tool"] == "post-quantum-check"
     assert serialized["summary"]["total_findings"] == 2
     assert serialized["summary"]["total_assets"] == 1
     assert serialized["assets"][0]["name"] == "X25519MLKEM768"

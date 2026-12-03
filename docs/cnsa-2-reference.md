@@ -26,8 +26,8 @@ Post-Quantum Check aligns with both the December 2026 NSA, CISA, and ONCD adviso
 ## Running a strict CNSA 2.0 audit
 
 ```bash
-pqc-check policy --profile cnsa2
-pqc-check audit . --hosts api.example.com --profile cnsa2 --format markdown --fail-on medium
+post-quantum-check policy --profile cnsa2
+post-quantum-check audit . --hosts api.example.com --profile cnsa2 --format markdown --fail-on medium
 ```
 
 Under `--profile cnsa2`:

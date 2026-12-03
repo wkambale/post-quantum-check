@@ -11,14 +11,14 @@ from pathlib import Path
 
 import pytest
 
-from pqc_check import (
+from post_quantum_check import (
     CheckStatus,
     Profile,
     Severity,
     TlsProbeResult,
     audit_tls_endpoints,
 )
-from pqc_check.auditors.tls import (
+from post_quantum_check.auditors.tls import (
     _openssl_supports_pqc_groups,
     evaluate_tls_probe,
     parse_host_target,
@@ -26,7 +26,7 @@ from pqc_check.auditors.tls import (
     probe_tls_openssl,
     probe_tls_stdlib,
 )
-from pqc_check.cli import main
+from post_quantum_check.cli import main
 
 
 def test_parse_host_target_variants_and_rejections() -> None:
@@ -160,7 +160,9 @@ def test_audit_tls_endpoints_and_cli_with_injected_prober(
     assert any(f.id == "TLS-KEX-PQC" and f.status == CheckStatus.PASS for f in findings)
     assert len(assets) == 2
 
-    monkeypatch.setattr("pqc_check.auditors.tls.default_tls_prober", fake_prober)
+    monkeypatch.setattr(
+        "post_quantum_check.auditors.tls.default_tls_prober", fake_prober
+    )
     assert main(["tls", "api.example.com", "--format", "json"]) == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["summary"]["readiness_score"] == 100

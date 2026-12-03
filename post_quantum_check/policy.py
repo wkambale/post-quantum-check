@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from pqc_check.models import Profile, Severity, Urgency
+from post_quantum_check.models import Profile, Severity, Urgency
 
 _SEMVER_RE = re.compile(r"(\d+)\.(\d+)(?:\.(\d+))?")
 
