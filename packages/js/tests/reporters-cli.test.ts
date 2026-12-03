@@ -158,6 +158,62 @@ describe("reporters and secret-redaction invariants", () => {
     expect(renderTerminal(empty, false)).toContain("No findings recorded.");
     expect(renderMarkdown(empty)).toContain("No findings recorded.");
   });
+
+  it("groups repeated codebase findings in concise mode and expands them in verbose mode", () => {
+    const repeated = Array.from({ length: 7 }, (_, i) =>
+      createFinding({
+        id: "CODE-LEGACY-HASH",
+        title: "Weak legacy hash algorithm (MD5 or SHA-1)",
+        category: "codebase",
+        severity: "critical",
+        status: "fail",
+        urgency: "hndl_immediate",
+        target: `mod_${i}.ts`,
+        location: `mod_${i}.ts:5`,
+        message: "Detected MD5.",
+        remediation: "Use SHA-384.",
+      }),
+    );
+    repeated.push(
+      createFinding({
+        id: "CODE-PQC-READY",
+        title: "Post-quantum primitive detected",
+        category: "codebase",
+        severity: "info",
+        status: "pass",
+        urgency: "compliant",
+        target: "pqc.ts",
+        location: "pqc.ts:1",
+        message: "Detected X25519MLKEM768.",
+        remediation: "None required.",
+      }),
+      createFinding({
+        id: "SCAN-SKIPPED-BROAD-PATH",
+        title: "Skipped broad scan",
+        category: "codebase",
+        severity: "info",
+        status: "skip",
+        urgency: "hygiene",
+        target: "/home/user",
+        message: "Skipped broad path.",
+        remediation: "Pass a project path.",
+      }),
+    );
+    const report = buildAuditReport("hybrid", repeated, []);
+    expect(report.summary.readiness_score).toBe(75);
+
+    const concise = renderTerminal(report, false, false);
+    expect(concise).toContain("1. Codebase findings");
+    expect(concise).toContain("(7 occurrences)");
+    expect(concise).toContain("(+2 more)");
+    expect(concise).toContain("(1 location)");
+    expect(concise).toContain("Priority next steps (HNDL first):");
+    expect(concise).toContain("Tip: Re-run with --verbose");
+
+    const verbose = renderTerminal(report, false, true);
+    expect(verbose).toContain("mod_6.ts:5");
+    expect(verbose).not.toContain("Tip: Re-run with --verbose");
+  });
 });
 
 describe("runAudit and CLI end-to-end", () => {
@@ -225,7 +281,7 @@ describe("runAudit and CLI end-to-end", () => {
 
     const ver = makeIo();
     expect(await runCli(["--version"], ver.io)).toBe(0);
-    expect(ver.getStdout()).toContain("post-quantum-check 0.1.0");
+    expect(ver.getStdout()).toContain("post-quantum-check 0.1.1");
 
     const help = makeIo();
     expect(await runCli(["--help"], help.io)).toBe(0);
@@ -329,5 +385,71 @@ describe("runAudit and CLI end-to-end", () => {
         auditHosts.io,
       ),
     ).toBe(0);
+
+    // Terminal progress, --quiet, --verbose, broad-path skip in audit, and broad-path refusal in scan
+    const termProgress = makeIo();
+    expect(
+      await runCli(
+        [
+          "audit",
+          repo,
+          "--skip-system",
+          "--skip-ssh",
+          "--format",
+          "terminal",
+          "--no-color",
+        ],
+        termProgress.io,
+      ),
+    ).toBe(0);
+    expect(termProgress.getStderr()).toContain("[1/1] Scanning codebase");
+    expect(termProgress.getStdout()).toContain("1. Codebase findings");
+
+    const quietVerbose = makeIo();
+    expect(
+      await runCli(
+        [
+          "audit",
+          repo,
+          "--skip-system",
+          "--skip-ssh",
+          "--format",
+          "terminal",
+          "--no-color",
+          "--quiet",
+          "--verbose",
+        ],
+        quietVerbose.io,
+      ),
+    ).toBe(0);
+    expect(quietVerbose.getStderr()).toBe("");
+    expect(quietVerbose.getStdout()).not.toContain(
+      "Tip: Re-run with --verbose",
+    );
+
+    const broadAuditSteps: string[] = [];
+    const broadAudit = await runAudit({
+      path: os.homedir(),
+      includeSystem: false,
+      includeSsh: false,
+      onStep: (m) => broadAuditSteps.push(m),
+    });
+    expect(
+      broadAudit.findings.some((f) => f.id === "SCAN-SKIPPED-BROAD-PATH"),
+    ).toBe(true);
+    expect(
+      broadAuditSteps.some((s) => s.includes("Skipping codebase scan")),
+    ).toBe(true);
+
+    const broadScan = makeIo();
+    expect(await runCli(["scan", os.homedir(), "--quiet"], broadScan.io)).toBe(
+      2,
+    );
+    expect(broadScan.getStderr()).toContain("Refusing to recursively scan");
+
+    const badMaxFiles = makeIo();
+    expect(
+      await runCli(["scan", repo, "--max-files", "0"], badMaxFiles.io),
+    ).toBe(2);
   });
 });

@@ -79,7 +79,7 @@ def test_secret_redaction_invariant_across_all_reporters() -> None:
         "-----END OPENSSH PRIVATE KEY-----"
     )
     report = AuditReport(
-        tool_version="0.1.0",
+        tool_version="0.1.1",
         profile=Profile.HYBRID,
         generated_at="2026-12-03T12:00:00Z",
         findings=[

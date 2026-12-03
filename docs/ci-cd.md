@@ -30,7 +30,7 @@ jobs:
       - name: Run Post-Quantum Check (SARIF)
         id: pqc
         continue-on-error: true
-        uses: wkambale/post-quantum-check@v0.1.0
+        uses: wkambale/post-quantum-check@v0.1.1
         with:
           command: scan
           path: .
@@ -54,7 +54,7 @@ jobs:
 
 ```yaml
 - name: Generate CycloneDX 1.6 CBOM
-  uses: wkambale/post-quantum-check@v0.1.0
+  uses: wkambale/post-quantum-check@v0.1.1
   with:
     command: audit
     path: .
@@ -84,7 +84,7 @@ Passing (`pass`) and skipped (`skip`) checks never trigger a non-zero exit code.
 ```bash
 docker run --rm \
   -v "$PWD:/workspace:ro" \
-  ghcr.io/wkambale/post-quantum-check:0.1.0 audit /workspace \
+  ghcr.io/wkambale/post-quantum-check:0.1.1 audit /workspace \
   --skip-system \
   --skip-ssh \
   --format markdown \

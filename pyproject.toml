@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "post-quantum-check"
-version = "0.1.0"
+version = "0.1.1"
 description = "Post-Quantum Check: readiness auditor, CBOM generator, and hybrid migration toolkit for ML-KEM, ML-DSA, AES-256-GCM, and X25519MLKEM768"
 readme = "README.md"
 license = "MIT"

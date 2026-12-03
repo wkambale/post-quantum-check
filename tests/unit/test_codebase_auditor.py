@@ -157,3 +157,90 @@ def test_scan_codebase_audits_requirements_cargo_and_pom(tmp_path: Path) -> None
     modern_by_id = {f.id: f for f in modern_findings}
     assert modern_by_id["DEP-RUST-RUSTLS"].status == CheckStatus.PASS
     assert modern_by_id["DEP-JAVA-BOUNCYCASTLE"].status == CheckStatus.PASS
+
+
+def test_scan_skips_hidden_dirs_venvs_unreadable_and_enforces_limits(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import os
+    import stat
+
+    from post_quantum_check import is_broad_system_path, run_audit
+
+    # Hidden dir (.cache) should be skipped, but .github should still be scanned
+    (tmp_path / ".cache").mkdir()
+    (tmp_path / ".cache" / "cached.py").write_text(
+        "hashlib.md5(b'skip')\n", encoding="utf-8"
+    )
+    (tmp_path / ".github" / "workflows").mkdir(parents=True)
+    (tmp_path / ".github" / "workflows" / "ci.yml").write_text(
+        "cipher: aes-256-gcm\n", encoding="utf-8"
+    )
+
+    # Custom-named virtualenv detected via pyvenv.cfg
+    custom_venv = tmp_path / "cancerVenv"
+    (custom_venv / "lib" / "python3.12").mkdir(parents=True)
+    (custom_venv / "pyvenv.cfg").write_text("home = /usr/bin\n", encoding="utf-8")
+    (custom_venv / "lib" / "python3.12" / "bad.py").write_text(
+        "hashlib.md5(b'venv')\n", encoding="utf-8"
+    )
+
+    # Project files
+    (tmp_path / "a.py").write_text(
+        "import hashlib\nhashlib.md5(b'a')\n", encoding="utf-8"
+    )
+    (tmp_path / "b.py").write_text(
+        "import hashlib\nhashlib.md5(b'b')\n", encoding="utf-8"
+    )
+    (tmp_path / "c.py").write_text(
+        "import hashlib\nhashlib.md5(b'c')\n", encoding="utf-8"
+    )
+
+    unreadable = tmp_path / "locked_dir"
+    unreadable.mkdir()
+    (unreadable / "secret.py").write_text("hashlib.md5(b'x')\n", encoding="utf-8")
+    locked = False
+    if os.name == "posix" and getattr(os, "geteuid", lambda: 1)() != 0:
+        os.chmod(unreadable, 0)
+        locked = True
+
+    try:
+        findings, _ = scan_codebase(tmp_path)
+        locs = [f.location or "" for f in findings]
+        assert all(".cache" not in loc for loc in locs)
+        assert all("cancerVenv" not in loc for loc in locs)
+        assert any(".github/workflows/ci.yml" in loc for loc in locs)
+        if locked:
+            assert any(f.id == "SCAN-SKIPPED-UNREADABLE" for f in findings)
+
+        limited, _ = scan_codebase(tmp_path, max_files=2)
+        assert any(f.id == "SCAN-FILE-LIMIT-REACHED" for f in limited)
+    finally:
+        if locked:
+            os.chmod(unreadable, stat.S_IRWXU)
+
+    # Broad system and home directory guards
+    home = Path.home()
+    assert is_broad_system_path(home) is True
+    assert is_broad_system_path(Path("/").resolve()) is True
+    assert is_broad_system_path(tmp_path) is False
+
+    with pytest.raises(ValueError, match="Refusing to recursively scan"):
+        scan_codebase(home)
+
+    assert main(["scan", str(home), "--quiet"]) == 2
+    assert "Refusing to recursively scan" in capsys.readouterr().err
+
+    assert main(["scan", str(tmp_path), "--max-files", "0"]) == 2
+    assert "--max-files" in capsys.readouterr().err
+
+    # run_audit skips broad paths gracefully without crashing
+    steps: list[str] = []
+    broad_report = run_audit(
+        path=home,
+        include_system=False,
+        include_ssh=False,
+        on_step=steps.append,
+    )
+    assert any(f.id == "SCAN-SKIPPED-BROAD-PATH" for f in broad_report.findings)
+    assert any("Skipping codebase scan" in s for s in steps)

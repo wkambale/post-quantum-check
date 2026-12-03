@@ -4,12 +4,13 @@ import argparse
 import json
 import os
 import sys
-from collections.abc import Sequence
+import time
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from post_quantum_check import __version__
 from post_quantum_check.audit import run_audit
-from post_quantum_check.auditors.codebase import scan_codebase
+from post_quantum_check.auditors.codebase import DEFAULT_MAX_SCAN_FILES, scan_codebase
 from post_quantum_check.auditors.ssh import audit_ssh
 from post_quantum_check.auditors.system import audit_system
 from post_quantum_check.auditors.tls import audit_tls_endpoints
@@ -49,6 +50,17 @@ def _add_report_arguments(
         "--no-color",
         action="store_true",
         help="Disable ANSI color codes in terminal output",
+    )
+    subparser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="Show all individual findings and file locations in terminal output",
+    )
+    subparser.add_argument(
+        "-q",
+        "--quiet",
+        action="store_true",
+        help="Suppress live progress messages on stderr",
     )
     subparser.add_argument(
         "--fail-on",
@@ -180,6 +192,17 @@ def build_parser() -> argparse.ArgumentParser:
         default=".",
         help="Directory or file path to scan (default: .)",
     )
+    scan_cmd.add_argument(
+        "--allow-broad-scan",
+        action="store_true",
+        help="Allow recursively scanning home or broad system directories",
+    )
+    scan_cmd.add_argument(
+        "--max-files",
+        type=int,
+        default=DEFAULT_MAX_SCAN_FILES,
+        help=f"Maximum source and manifest files to scan (default: {DEFAULT_MAX_SCAN_FILES})",
+    )
     _add_report_arguments(scan_cmd)
 
     audit_cmd = subparsers.add_parser(
@@ -240,6 +263,17 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Skip static codebase and manifest scanning",
     )
+    audit_cmd.add_argument(
+        "--allow-broad-scan",
+        action="store_true",
+        help="Allow recursively scanning home or broad system directories",
+    )
+    audit_cmd.add_argument(
+        "--max-files",
+        type=int,
+        default=DEFAULT_MAX_SCAN_FILES,
+        help=f"Maximum source and manifest files to scan (default: {DEFAULT_MAX_SCAN_FILES})",
+    )
     _add_report_arguments(audit_cmd)
 
     return parser
@@ -296,17 +330,35 @@ def _use_color(no_color_flag: bool, output_path: str | None) -> bool:
     return bool(getattr(sys.stdout, "isatty", lambda: False)())
 
 
+def _make_progress_logger(
+    *, quiet: bool, fmt: str, output_path: str | None
+) -> Callable[[str], None] | None:
+    if quiet:
+        return None
+    stderr_tty = bool(getattr(sys.stderr, "isatty", lambda: False)())
+    if not stderr_tty and output_path is None and fmt not in ("terminal", "text"):
+        return None
+
+    def _log(msg: str) -> None:
+        sys.stderr.write(f"{msg}\n")
+        sys.stderr.flush()
+
+    return _log
+
+
 def _emit_report(
     report: AuditReport,
     *,
     fmt: str,
     output_path: str | None,
     no_color: bool,
+    verbose: bool = False,
 ) -> None:
     rendered = render_report(
         report,
         fmt,
         color=_use_color(no_color, output_path),
+        verbose=verbose,
     )
     if output_path:
         dest = Path(output_path)
@@ -314,6 +366,20 @@ def _emit_report(
         dest.write_text(rendered + "\n", encoding="utf-8")
     else:
         sys.stdout.write(rendered + "\n")
+
+
+def _emit_done(
+    progress: Callable[[str], None] | None,
+    started_at: float,
+    output_path: str | None,
+) -> None:
+    if progress is None:
+        return
+    elapsed = time.monotonic() - started_at
+    if output_path:
+        progress(f"Done in {elapsed:.1f}s (report written to {output_path}).")
+    else:
+        progress(f"Done in {elapsed:.1f}s.\n")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -331,6 +397,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if args.command == "system":
         profile = Profile(args.profile)
+        progress = _make_progress_logger(
+            quiet=args.quiet, fmt=args.format, output_path=args.output
+        )
+        started = time.monotonic()
+        if progress:
+            progress("Auditing local system and runtimes...")
         findings, assets = audit_system(profile=profile)
         report = AuditReport(
             tool_version=__version__,
@@ -338,13 +410,24 @@ def main(argv: Sequence[str] | None = None) -> int:
             findings=findings,
             assets=assets,
         )
+        _emit_done(progress, started, args.output)
         _emit_report(
-            report, fmt=args.format, output_path=args.output, no_color=args.no_color
+            report,
+            fmt=args.format,
+            output_path=args.output,
+            no_color=args.no_color,
+            verbose=args.verbose,
         )
         fail_on = Severity(args.fail_on) if args.fail_on else None
         return evaluate_exit_code(report, fail_on)
     if args.command == "tls":
         profile = Profile(args.profile)
+        progress = _make_progress_logger(
+            quiet=args.quiet, fmt=args.format, output_path=args.output
+        )
+        started = time.monotonic()
+        if progress:
+            progress(f"Probing {len(args.hosts)} live TLS endpoint(s)...")
         findings, assets = audit_tls_endpoints(
             args.hosts,
             profile=profile,
@@ -357,13 +440,24 @@ def main(argv: Sequence[str] | None = None) -> int:
             findings=findings,
             assets=assets,
         )
+        _emit_done(progress, started, args.output)
         _emit_report(
-            report, fmt=args.format, output_path=args.output, no_color=args.no_color
+            report,
+            fmt=args.format,
+            output_path=args.output,
+            no_color=args.no_color,
+            verbose=args.verbose,
         )
         fail_on = Severity(args.fail_on) if args.fail_on else None
         return evaluate_exit_code(report, fail_on)
     if args.command == "ssh":
         profile = Profile(args.profile)
+        progress = _make_progress_logger(
+            quiet=args.quiet, fmt=args.format, output_path=args.output
+        )
+        started = time.monotonic()
+        if progress:
+            progress("Auditing SSH keys and configuration...")
         findings, assets = audit_ssh(
             profile=profile,
             ssh_dir=Path(args.ssh_dir) if args.ssh_dir else None,
@@ -376,8 +470,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             findings=findings,
             assets=assets,
         )
+        _emit_done(progress, started, args.output)
         _emit_report(
-            report, fmt=args.format, output_path=args.output, no_color=args.no_color
+            report,
+            fmt=args.format,
+            output_path=args.output,
+            no_color=args.no_color,
+            verbose=args.verbose,
         )
         fail_on = Severity(args.fail_on) if args.fail_on else None
         return evaluate_exit_code(report, fail_on)
@@ -394,37 +493,79 @@ def main(argv: Sequence[str] | None = None) -> int:
         sys.stdout.write(render_ssh_keygen_plan(plan) + "\n")
         return 0
     if args.command == "scan":
+        if args.max_files < 1:
+            sys.stderr.write("Error: --max-files must be a positive integer.\n")
+            return 2
         profile = Profile(args.profile)
-        findings, assets = scan_codebase(args.path, profile=profile)
+        progress = _make_progress_logger(
+            quiet=args.quiet, fmt=args.format, output_path=args.output
+        )
+        started = time.monotonic()
+        if progress:
+            progress(f"Scanning codebase ({Path(args.path).resolve()})...")
+        try:
+            findings, assets = scan_codebase(
+                args.path,
+                profile=profile,
+                allow_broad_scan=args.allow_broad_scan,
+                max_files=args.max_files,
+            )
+        except (FileNotFoundError, ValueError) as exc:
+            sys.stderr.write(f"Error: {exc}\n")
+            return 2
         report = AuditReport(
             tool_version=__version__,
             profile=profile,
             findings=findings,
             assets=assets,
         )
+        _emit_done(progress, started, args.output)
         _emit_report(
-            report, fmt=args.format, output_path=args.output, no_color=args.no_color
+            report,
+            fmt=args.format,
+            output_path=args.output,
+            no_color=args.no_color,
+            verbose=args.verbose,
         )
         fail_on = Severity(args.fail_on) if args.fail_on else None
         return evaluate_exit_code(report, fail_on)
     if args.command == "audit":
+        if args.max_files < 1:
+            sys.stderr.write("Error: --max-files must be a positive integer.\n")
+            return 2
         profile = Profile(args.profile)
-        report = run_audit(
-            path=args.path,
-            hosts=args.hosts,
-            profile=profile,
-            include_system=not args.skip_system,
-            include_ssh=not args.skip_ssh,
-            include_scan=not args.skip_scan,
-            ssh_dir=Path(args.ssh_dir) if args.ssh_dir else None,
-            ssh_host=args.ssh_host,
-            ssh_port=args.ssh_port,
-            tls_timeout=args.timeout,
-            ca_file=args.ca_file,
-            tool_version=__version__,
+        progress = _make_progress_logger(
+            quiet=args.quiet, fmt=args.format, output_path=args.output
         )
+        started = time.monotonic()
+        try:
+            report = run_audit(
+                path=args.path,
+                hosts=args.hosts,
+                profile=profile,
+                include_system=not args.skip_system,
+                include_ssh=not args.skip_ssh,
+                include_scan=not args.skip_scan,
+                allow_broad_scan=args.allow_broad_scan,
+                max_files=args.max_files,
+                ssh_dir=Path(args.ssh_dir) if args.ssh_dir else None,
+                ssh_host=args.ssh_host,
+                ssh_port=args.ssh_port,
+                tls_timeout=args.timeout,
+                ca_file=args.ca_file,
+                on_step=progress,
+                tool_version=__version__,
+            )
+        except (FileNotFoundError, ValueError) as exc:
+            sys.stderr.write(f"Error: {exc}\n")
+            return 2
+        _emit_done(progress, started, args.output)
         _emit_report(
-            report, fmt=args.format, output_path=args.output, no_color=args.no_color
+            report,
+            fmt=args.format,
+            output_path=args.output,
+            no_color=args.no_color,
+            verbose=args.verbose,
         )
         fail_on = Severity(args.fail_on) if args.fail_on else None
         return evaluate_exit_code(report, fail_on)

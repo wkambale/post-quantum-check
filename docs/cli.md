@@ -17,7 +17,16 @@ All audit subcommands (`system`, `tls`, `ssh`, `scan`, `audit`) support:
 | `--format` | `terminal`, `text`, `json`, `markdown`, `cyclonedx`, `sarif` | `terminal` | Deterministic output renderer |
 | `--output` | `<file path>` | stdout | Write rendered report to disk (creates parent directories) |
 | `--no-color` | boolean flag | auto (respects `NO_COLOR`) | Disable ANSI color sequences in terminal output |
+| `--verbose` | boolean flag | `false` | Expand grouped codebase and dependency findings into per-file output |
+| `-q`, `--quiet` | boolean flag | `false` | Suppress live step-by-step progress output on `stderr` |
 | `--fail-on` | `low`, `medium`, `high`, `critical` | none | Exit with status `1` if any `warn` or `fail` finding meets threshold |
+
+Codebase scanning commands (`scan` and `audit`) also support:
+
+| Flag | Values | Default | Description |
+| --- | --- | --- | --- |
+| `--allow-broad-scan` | boolean flag | `false` | Allow recursive scanning of home (`~`) or broad OS directories |
+| `--max-files` | positive integer | `5000` | Maximum number of source and manifest files to scan |
 
 ## Subcommands
 
@@ -88,7 +97,7 @@ post-quantum-check audit . \
   --fail-on high
 ```
 
-Use `--skip-system`, `--skip-ssh`, or `--skip-scan` to focus CI jobs on specific layers.
+Use `--skip-system`, `--skip-ssh`, or `--skip-scan` to focus CI jobs on specific layers. When `audit` is run from a home or OS root directory without `--allow-broad-scan`, it automatically skips the recursive codebase scan (`SCAN-SKIPPED-BROAD-PATH`) while still completing system, SSH, and TLS checks.
 
 ## Exit codes
 

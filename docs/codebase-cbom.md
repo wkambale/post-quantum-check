@@ -5,8 +5,11 @@
 ## Running a codebase scan
 
 ```bash
-# Terminal summary
+# Structured grouped terminal summary (default)
 post-quantum-check scan .
+
+# Exhaustive per-file terminal listing
+post-quantum-check scan . --verbose
 
 # Export CycloneDX 1.6 CBOM JSON
 post-quantum-check scan . --format cyclonedx --output cbom.json
@@ -61,7 +64,7 @@ legacy_checksum = hashlib.sha1(b"non-cryptographic-etag").hexdigest()  # post-qu
 
 ## Safety boundaries
 
-- Symlinks are never followed (`followlinks=False`).
-- Binary files (NUL byte in the first 4 KiB) are skipped automatically.
-- Files larger than 512 KiB are skipped to guarantee bounded memory and fast CI execution.
-- Standard build and vendor directories (`.git`, `node_modules`, `.venv`, `dist`, `build`, `target`) are skipped automatically.
+- **No elevated privileges required:** unreadable directories and files (`EACCES` / `PermissionError`) are skipped gracefully and recorded as a single `SCAN-SKIPPED-UNREADABLE` notice; never run `post-quantum-check` with `sudo`.
+- **Broad directory protection:** scanning a user home directory (`~`) or broad OS directory (`/`, `/Users`, `/home`, `/System`, `/usr`, `/var`, `/etc`, `C:\Windows`) is refused in `scan` and skipped gracefully (`SCAN-SKIPPED-BROAD-PATH`) in `audit` unless `--allow-broad-scan` is explicitly passed.
+- **Smart exclusions:** hidden directories (except `.github`), Python virtual environments detected via `pyvenv.cfg`, and dependency or cache trees (`node_modules`, `site-packages`, `dist-packages`, `vendor`, `third_party`, `Pods`, `Library`, `Applications`, `dist`, `build`, `target`) are skipped automatically.
+- **Bounded scanning:** symlinks are never followed (`followlinks=False`), binary files (NUL byte in the first 4 KiB) and files larger than 512 KiB are skipped, and scans cap at `--max-files` (default `5000`, emitting `SCAN-FILE-LIMIT-REACHED` if truncated).

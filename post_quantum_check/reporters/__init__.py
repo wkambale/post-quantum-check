@@ -22,11 +22,16 @@ def render_report(
     fmt: str = "terminal",
     *,
     color: bool = True,
+    verbose: bool = False,
 ) -> str:
     """Render an ``AuditReport`` in the requested format."""
     normalized = fmt.strip().lower()
     if normalized in ("terminal", "text"):
-        return render_terminal(report, color=color and normalized == "terminal")
+        return render_terminal(
+            report,
+            color=color and normalized == "terminal",
+            verbose=verbose,
+        )
     if normalized == "json":
         return render_json(report)
     if normalized == "markdown":

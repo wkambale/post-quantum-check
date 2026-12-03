@@ -1,7 +1,12 @@
 export { runAudit } from "./audit.js";
 export type { RunAuditOptions } from "./audit.js";
 
-export { scanCodebase } from "./auditors/codebase.js";
+export {
+  DEFAULT_MAX_SCAN_FILES,
+  isBroadSystemPath,
+  scanCodebase,
+} from "./auditors/codebase.js";
+export type { ScanCodebaseOptions } from "./auditors/codebase.js";
 export {
   auditSsh,
   evaluateSshHostProbe,

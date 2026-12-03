@@ -23,7 +23,7 @@ from post_quantum_check import (
 
 def _sample_report() -> AuditReport:
     return AuditReport(
-        tool_version="0.1.0",
+        tool_version="0.1.1",
         profile=Profile.HYBRID,
         generated_at="2026-12-03T12:00:00Z",
         findings=[
@@ -131,10 +131,77 @@ def test_terminal_reporter_color_and_no_color() -> None:
     assert "Fix: Replace with SHA-256 or SHA-384." in plain
     assert "CBOM assets: 5" in plain
 
-    empty = AuditReport(tool_version="0.1.0", profile=Profile.CNSA2)
+    empty = AuditReport(tool_version="0.1.1", profile=Profile.CNSA2)
     empty_out = render_terminal(empty, color=False)
     assert "No findings recorded." in empty_out
     assert "100/100" in empty_out
+
+
+def test_terminal_reporter_groups_repeated_findings_and_supports_verbose() -> None:
+    repeated = [
+        Finding(
+            id="CODE-LEGACY-HASH",
+            title="Weak legacy hash algorithm (MD5 or SHA-1)",
+            category="codebase",
+            severity=Severity.CRITICAL,
+            status=CheckStatus.FAIL,
+            urgency=Urgency.HNDL_IMMEDIATE,
+            target=f"mod_{i}.py",
+            location=f"mod_{i}.py:10",
+            message="Detected MD5.",
+            remediation="Use SHA-384.",
+        )
+        for i in range(7)
+    ]
+    repeated.extend(
+        Finding(
+            id="CODE-PQC-READY",
+            title="Post-quantum primitive detected",
+            category="codebase",
+            severity=Severity.INFO,
+            status=CheckStatus.PASS,
+            urgency=Urgency.COMPLIANT,
+            target=f"pqc_{i}.py",
+            location=f"pqc_{i}.py:1",
+            message="Detected X25519MLKEM768.",
+            remediation="None required.",
+        )
+        for i in range(3)
+    )
+    repeated.append(
+        Finding(
+            id="SCAN-SKIPPED-BROAD-PATH",
+            title="Skipped broad scan",
+            category="codebase",
+            severity=Severity.INFO,
+            status=CheckStatus.SKIP,
+            urgency=Urgency.HYGIENE,
+            target="/home/user",
+            message="Skipped broad path.",
+            remediation="Pass a project path.",
+        )
+    )
+    report = AuditReport(
+        tool_version="0.1.1",
+        profile=Profile.HYBRID,
+        findings=repeated,
+    )
+    # Deduplicated rule penalty: 1 critical rule = -25 -> 75/100 (not 0/100)
+    assert report.readiness_score() == 75
+
+    concise = render_terminal(report, color=False, verbose=False)
+    assert "1. Codebase findings" in concise
+    assert "(7 occurrences)" in concise
+    assert "(+2 more)" in concise
+    assert "(3 locations)" in concise
+    assert "Priority next steps (HNDL first):" in concise
+    assert "Tip: Re-run with --verbose" in concise
+    assert concise.count("Fix: Use SHA-384.") == 1
+
+    verbose_out = render_terminal(report, color=False, verbose=True)
+    assert "mod_6.py:10" in verbose_out
+    assert "Tip: Re-run with --verbose" not in verbose_out
+    assert verbose_out.count("Fix: Use SHA-384.") == 7
 
 
 def test_json_and_markdown_reporters() -> None:
@@ -154,7 +221,7 @@ def test_json_and_markdown_reporters() -> None:
     assert "`X25519MLKEM768`" in md
 
     empty_md = render_markdown(
-        AuditReport(tool_version="0.1.0", profile=Profile.HYBRID)
+        AuditReport(tool_version="0.1.1", profile=Profile.HYBRID)
     )
     assert "No findings recorded." in empty_md
 

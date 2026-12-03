@@ -34,7 +34,7 @@ For laptops, jump hosts, or locked-down servers without Python or Node.js instal
 
 ```bash
 # macOS and Linux read-only system, TLS, and SSH audit
-bash scripts/post-quantum-check.sh --hosts api.example.com
+bash scripts/post-quantum-check.sh api.example.com
 
 # Cross-OS SSH upgrade helpers (dry-run by default; pass --apply to create keys)
 bash scripts/ssh-upgrade-macos.sh
@@ -43,21 +43,21 @@ bash scripts/ssh-upgrade-linux.sh
 
 ```powershell
 # Windows PowerShell read-only audit and SSH upgrade helper
-pwsh -File scripts/post-quantum-check.ps1 -Hosts api.example.com
+pwsh -File scripts/post-quantum-check.ps1
 pwsh -File scripts/ssh-upgrade-windows.ps1
 ```
 
 ## Option 4: Docker container (GitHub Packages)
 
 ```bash
-docker run --rm -v "$PWD:/workspace:ro" ghcr.io/wkambale/post-quantum-check:0.1.0 scan /workspace --format terminal --no-color
+docker run --rm -v "$PWD:/workspace:ro" ghcr.io/wkambale/post-quantum-check:0.1.1 scan /workspace --format terminal --no-color
 ```
 
 ## Option 5: Reusable GitHub Action
 
 ```yaml
 - name: Post-Quantum Check
-  uses: wkambale/post-quantum-check@v0.1.0
+  uses: wkambale/post-quantum-check@v0.1.1
   with:
     command: scan
     path: .

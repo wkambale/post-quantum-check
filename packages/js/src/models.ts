@@ -1,4 +1,4 @@
-export const VERSION = "0.1.0";
+export const VERSION = "0.1.1";
 
 export type Profile = "hybrid" | "cnsa2";
 export type Severity = "info" | "low" | "medium" | "high" | "critical";
@@ -159,10 +159,19 @@ export function computeReadinessScore(findings: readonly Finding[]): number {
     return 100;
   }
   let penalty = 0;
+  const seenKeys = new Set<string>();
   for (const item of findings) {
     if (item.status === "pass" || item.status === "skip") {
       continue;
     }
+    const key =
+      item.category === "codebase" || item.category === "dependency"
+        ? `${item.category}|${item.id}|${item.severity}`
+        : `${item.category}|${item.id}|${item.target}|${item.severity}`;
+    if (seenKeys.has(key)) {
+      continue;
+    }
+    seenKeys.add(key);
     if (item.severity === "critical") {
       penalty += 25;
     } else if (item.severity === "high") {

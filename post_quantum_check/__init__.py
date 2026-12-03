@@ -5,6 +5,7 @@ from importlib.metadata import version as _package_version
 
 from post_quantum_check.audit import run_audit
 from post_quantum_check.auditors import (
+    DEFAULT_MAX_SCAN_FILES,
     CommandResult,
     CommandRunner,
     SshHostProber,
@@ -14,6 +15,7 @@ from post_quantum_check.auditors import (
     audit_ssh,
     audit_system,
     audit_tls_endpoints,
+    is_broad_system_path,
     scan_codebase,
 )
 from post_quantum_check.models import (
@@ -59,11 +61,12 @@ from post_quantum_check.ssh_keygen import (
 try:
     __version__ = _package_version("post-quantum-check")
 except PackageNotFoundError:
-    __version__ = "0.1.0"
+    __version__ = "0.1.1"
 
 __all__ = [
     "CNSA2_MILESTONES",
     "CNSA2_POLICY",
+    "DEFAULT_MAX_SCAN_FILES",
     "HARDENED_SSHD_DROPIN",
     "HARDENED_SSH_CONFIG_BLOCK",
     "HYBRID_POLICY",
@@ -92,6 +95,7 @@ __all__ = [
     "audit_tls_endpoints",
     "build_ssh_keygen_plan",
     "get_policy",
+    "is_broad_system_path",
     "parse_semver",
     "redact_metadata",
     "redact_sensitive_text",

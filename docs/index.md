@@ -11,7 +11,7 @@ hide:
   </svg>
   <div class="pm-hero__eyebrow">
     <span class="pm-hero__eyebrow-line" aria-hidden="true"></span>
-    <span>Python and Node.js CLI version 0.1.0</span>
+    <span>Python and Node.js CLI version 0.1.1</span>
   </div>
   <h1 class="pm-hero__title">Post-Quantum Check for Hybrid ML-KEM, ML-DSA, and AES-256-GCM</h1>
   <p class="pm-hero__lead">A zero-dependency readiness auditor, CycloneDX 1.6 CBOM generator, and SARIF 2.1.0 scanner for migrating systems, TLS endpoints, SSH infrastructure, and repositories to NIST FIPS 203, FIPS 204, and FIPS 197. Defaults to hybrid <code>X25519MLKEM768</code> and <code>mlkem768x25519-sha256</code> with opt-in strict NSA CNSA 2.0 enforcement.</p>
@@ -104,14 +104,14 @@ Choose your preferred runtime with zero required third-party dependencies:
 
     ```bash
     docker run --rm -v "$PWD:/workspace:ro" \
-      ghcr.io/wkambale/post-quantum-check:0.1.0 scan /workspace --format markdown
+      ghcr.io/wkambale/post-quantum-check:0.1.1 scan /workspace --format markdown
     ```
 
 === "GitHub Action"
 
     ```yaml
     - name: Run Post-Quantum Check
-      uses: wkambale/post-quantum-check@v0.1.0
+      uses: wkambale/post-quantum-check@v0.1.1
       with:
         command: scan
         path: .
