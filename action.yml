@@ -1,0 +1,112 @@
+name: "Post-Quantum Check"
+description: "Audit repositories, infrastructure configs, SSH, and TLS endpoints for NIST PQC (ML-KEM, ML-DSA, AES-256-GCM, and hybrid X25519MLKEM768) readiness."
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  command:
+    description: "Subcommand to execute: scan or audit."
+    required: false
+    default: "scan"
+  path:
+    description: "Repository directory or file path to scan."
+    required: false
+    default: "."
+  profile:
+    description: "Target migration profile: hybrid (default) or cnsa2."
+    required: false
+    default: "hybrid"
+  hosts:
+    description: "Optional space-separated list of TLS hostnames to probe when command is audit."
+    required: false
+    default: ""
+  format:
+    description: "Report format: terminal, text, json, markdown, cyclonedx, or sarif."
+    required: false
+    default: "sarif"
+  output:
+    description: "Optional file path where the report will be written."
+    required: false
+    default: "pqc-report.sarif"
+  fail-on:
+    description: "Optional severity threshold that fails the job (low, medium, high, critical)."
+    required: false
+    default: ""
+  skip-system:
+    description: "Skip local runner system checks when command is audit."
+    required: false
+    default: "true"
+  skip-ssh:
+    description: "Skip local runner SSH directory checks when command is audit."
+    required: false
+    default: "true"
+  python-version:
+    description: "Python version to use (minimum 3.12)."
+    required: false
+    default: "3.12"
+
+outputs:
+  report-path:
+    description: "Path to the generated report file if output was provided."
+    value: ${{ steps.run-pqc-check.outputs.report-path }}
+  exit-code:
+    description: "Exit code returned by pqc-check."
+    value: ${{ steps.run-pqc-check.outputs.exit-code }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install pqc-check (zero runtime dependencies)
+      shell: bash
+      run: pip install --no-deps --quiet "${{ github.action_path }}"
+
+    - name: Run pqc-check
+      id: run-pqc-check
+      shell: bash
+      env:
+        PQC_COMMAND: ${{ inputs.command }}
+        PQC_PATH: ${{ inputs.path }}
+        PQC_PROFILE: ${{ inputs.profile }}
+        PQC_HOSTS: ${{ inputs.hosts }}
+        PQC_FORMAT: ${{ inputs.format }}
+        PQC_OUTPUT: ${{ inputs.output }}
+        PQC_FAIL_ON: ${{ inputs.fail-on }}
+        PQC_SKIP_SYSTEM: ${{ inputs.skip-system }}
+        PQC_SKIP_SSH: ${{ inputs.skip-ssh }}
+      run: |
+        set +e
+        args=("${PQC_COMMAND}")
+        if [ "${PQC_COMMAND}" = "scan" ] || [ "${PQC_COMMAND}" = "audit" ]; then
+          args+=("${PQC_PATH}")
+        fi
+        args+=("--profile" "${PQC_PROFILE}" "--format" "${PQC_FORMAT}" "--no-color")
+        if [ -n "${PQC_OUTPUT}" ]; then
+          args+=("--output" "${PQC_OUTPUT}")
+        fi
+        if [ -n "${PQC_FAIL_ON}" ]; then
+          args+=("--fail-on" "${PQC_FAIL_ON}")
+        fi
+        if [ "${PQC_COMMAND}" = "audit" ]; then
+          if [ "${PQC_SKIP_SYSTEM}" = "true" ]; then
+            args+=("--skip-system")
+          fi
+          if [ "${PQC_SKIP_SSH}" = "true" ]; then
+            args+=("--skip-ssh")
+          fi
+          if [ -n "${PQC_HOSTS}" ]; then
+            read -r -a host_list <<< "${PQC_HOSTS}"
+            args+=("--hosts" "${host_list[@]}")
+          fi
+        fi
+
+        pqc-check "${args[@]}"
+        status=$?
+        echo "exit-code=${status}" >> "${GITHUB_OUTPUT}"
+        echo "report-path=${PQC_OUTPUT}" >> "${GITHUB_OUTPUT}"
+        exit "${status}"

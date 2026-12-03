@@ -2,22 +2,60 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 
 from pqc_check import __version__
+from pqc_check.audit import run_audit
 from pqc_check.auditors.codebase import scan_codebase
 from pqc_check.auditors.ssh import audit_ssh
 from pqc_check.auditors.system import audit_system
 from pqc_check.auditors.tls import audit_tls_endpoints
 from pqc_check.models import AuditReport, Profile, Severity
 from pqc_check.policy import CNSA2_MILESTONES, get_policy
+from pqc_check.reporters import REPORT_FORMATS, render_report
 from pqc_check.ssh_keygen import (
     apply_ssh_keygen_plan,
     build_ssh_keygen_plan,
     render_ssh_keygen_plan,
 )
+
+
+def _add_report_arguments(
+    subparser: argparse.ArgumentParser,
+    *,
+    default_format: str = "terminal",
+) -> None:
+    subparser.add_argument(
+        "--profile",
+        choices=[p.value for p in Profile],
+        default=Profile.HYBRID.value,
+        help="Target policy profile (default: hybrid)",
+    )
+    subparser.add_argument(
+        "--format",
+        choices=list(REPORT_FORMATS),
+        default=default_format,
+        help=f"Output format (default: {default_format})",
+    )
+    subparser.add_argument(
+        "--output",
+        default=None,
+        help="Optional file path to write the rendered report (default: stdout)",
+    )
+    subparser.add_argument(
+        "--no-color",
+        action="store_true",
+        help="Disable ANSI color codes in terminal output",
+    )
+    subparser.add_argument(
+        "--fail-on",
+        choices=[s.value for s in Severity],
+        default=None,
+        help="Exit with status 1 if any non-passing finding meets this severity",
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -55,24 +93,7 @@ def build_parser() -> argparse.ArgumentParser:
         "system",
         help="Audit local OpenSSL, OpenSSH, and developer runtimes for PQC readiness",
     )
-    system_cmd.add_argument(
-        "--profile",
-        choices=[p.value for p in Profile],
-        default=Profile.HYBRID.value,
-        help="Target policy profile (default: hybrid)",
-    )
-    system_cmd.add_argument(
-        "--format",
-        choices=["text", "json"],
-        default="text",
-        help="Output format (default: text)",
-    )
-    system_cmd.add_argument(
-        "--fail-on",
-        choices=[s.value for s in Severity],
-        default=None,
-        help="Exit with status 1 if any non-passing finding meets this severity",
-    )
+    _add_report_arguments(system_cmd)
 
     tls_cmd = subparsers.add_parser(
         "tls",
@@ -82,18 +103,6 @@ def build_parser() -> argparse.ArgumentParser:
         "hosts",
         nargs="+",
         help="Target hostnames (e.g. api.example.com, example.com:8443, https://example.com)",
-    )
-    tls_cmd.add_argument(
-        "--profile",
-        choices=[p.value for p in Profile],
-        default=Profile.HYBRID.value,
-        help="Target policy profile (default: hybrid)",
-    )
-    tls_cmd.add_argument(
-        "--format",
-        choices=["text", "json"],
-        default="text",
-        help="Output format (default: text)",
     )
     tls_cmd.add_argument(
         "--timeout",
@@ -106,12 +115,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Optional custom PEM CA bundle for internal or private PKI endpoints",
     )
-    tls_cmd.add_argument(
-        "--fail-on",
-        choices=[s.value for s in Severity],
-        default=None,
-        help="Exit with status 1 if any non-passing finding meets this severity",
-    )
+    _add_report_arguments(tls_cmd)
 
     ssh_cmd = subparsers.add_parser(
         "ssh",
@@ -133,24 +137,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=22,
         help="Remote SSH port (default: 22)",
     )
-    ssh_cmd.add_argument(
-        "--profile",
-        choices=[p.value for p in Profile],
-        default=Profile.HYBRID.value,
-        help="Target policy profile (default: hybrid)",
-    )
-    ssh_cmd.add_argument(
-        "--format",
-        choices=["text", "json"],
-        default="text",
-        help="Output format (default: text)",
-    )
-    ssh_cmd.add_argument(
-        "--fail-on",
-        choices=[s.value for s in Severity],
-        default=None,
-        help="Exit with status 1 if any non-passing finding meets this severity",
-    )
+    _add_report_arguments(ssh_cmd)
 
     keygen_cmd = subparsers.add_parser(
         "ssh-keygen",
@@ -193,24 +180,67 @@ def build_parser() -> argparse.ArgumentParser:
         default=".",
         help="Directory or file path to scan (default: .)",
     )
-    scan_cmd.add_argument(
-        "--profile",
-        choices=[p.value for p in Profile],
-        default=Profile.HYBRID.value,
-        help="Target policy profile (default: hybrid)",
+    _add_report_arguments(scan_cmd)
+
+    audit_cmd = subparsers.add_parser(
+        "audit",
+        help="Run a combined PQC readiness audit across system, SSH, codebase, and optional TLS hosts",
     )
-    scan_cmd.add_argument(
-        "--format",
-        choices=["text", "json"],
-        default="text",
-        help="Output format (default: text)",
+    audit_cmd.add_argument(
+        "path",
+        nargs="?",
+        default=".",
+        help="Directory or file path to scan (default: .)",
     )
-    scan_cmd.add_argument(
-        "--fail-on",
-        choices=[s.value for s in Severity],
+    audit_cmd.add_argument(
+        "--hosts",
+        nargs="*",
+        default=[],
+        help="Optional TLS hostnames to probe (e.g. --hosts api.example.com auth.example.com)",
+    )
+    audit_cmd.add_argument(
+        "--ssh-dir",
         default=None,
-        help="Exit with status 1 if any non-passing finding meets this severity",
+        help="Optional custom SSH directory (default: ~/.ssh)",
     )
+    audit_cmd.add_argument(
+        "--ssh-host",
+        default=None,
+        help="Optional remote SSH host to inspect advertised KEX and ciphers",
+    )
+    audit_cmd.add_argument(
+        "--ssh-port",
+        type=int,
+        default=22,
+        help="Remote SSH port (default: 22)",
+    )
+    audit_cmd.add_argument(
+        "--timeout",
+        type=float,
+        default=8.0,
+        help="TLS handshake timeout in seconds (default: 8.0)",
+    )
+    audit_cmd.add_argument(
+        "--ca-file",
+        default=None,
+        help="Optional custom PEM CA bundle for internal TLS endpoints",
+    )
+    audit_cmd.add_argument(
+        "--skip-system",
+        action="store_true",
+        help="Skip local system and runtime tool audits",
+    )
+    audit_cmd.add_argument(
+        "--skip-ssh",
+        action="store_true",
+        help="Skip local and remote SSH audits",
+    )
+    audit_cmd.add_argument(
+        "--skip-scan",
+        action="store_true",
+        help="Skip static codebase and manifest scanning",
+    )
+    _add_report_arguments(audit_cmd)
 
     return parser
 
@@ -258,21 +288,32 @@ def evaluate_exit_code(report: AuditReport, fail_on: Severity | None) -> int:
     return 0
 
 
-def _render_report_text(report: AuditReport) -> str:
-    summary = report.summary()
-    lines = [
-        f"pqc-check {report.tool_version} ({report.profile.value} profile) | readiness score: {summary['readiness_score']}/100",
-        "",
-    ]
-    for finding in report.findings:
-        tag = (
-            f"[{finding.status.value.upper():4s}][{finding.severity.value.upper():8s}]"
-        )
-        lines.append(f"{tag} {finding.id} {finding.title} ({finding.target})")
-        lines.append(f"  {finding.message}")
-        if finding.status.value in ("warn", "fail"):
-            lines.append(f"  Fix: {finding.remediation}")
-    return "\n".join(lines)
+def _use_color(no_color_flag: bool, output_path: str | None) -> bool:
+    if no_color_flag or output_path is not None:
+        return False
+    if os.environ.get("NO_COLOR"):
+        return False
+    return bool(getattr(sys.stdout, "isatty", lambda: False)())
+
+
+def _emit_report(
+    report: AuditReport,
+    *,
+    fmt: str,
+    output_path: str | None,
+    no_color: bool,
+) -> None:
+    rendered = render_report(
+        report,
+        fmt,
+        color=_use_color(no_color, output_path),
+    )
+    if output_path:
+        dest = Path(output_path)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(rendered + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(rendered + "\n")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -297,10 +338,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             findings=findings,
             assets=assets,
         )
-        if args.format == "json":
-            sys.stdout.write(json.dumps(report.to_dict(), indent=2) + "\n")
-        else:
-            sys.stdout.write(_render_report_text(report) + "\n")
+        _emit_report(
+            report, fmt=args.format, output_path=args.output, no_color=args.no_color
+        )
         fail_on = Severity(args.fail_on) if args.fail_on else None
         return evaluate_exit_code(report, fail_on)
     if args.command == "tls":
@@ -317,10 +357,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             findings=findings,
             assets=assets,
         )
-        if args.format == "json":
-            sys.stdout.write(json.dumps(report.to_dict(), indent=2) + "\n")
-        else:
-            sys.stdout.write(_render_report_text(report) + "\n")
+        _emit_report(
+            report, fmt=args.format, output_path=args.output, no_color=args.no_color
+        )
         fail_on = Severity(args.fail_on) if args.fail_on else None
         return evaluate_exit_code(report, fail_on)
     if args.command == "ssh":
@@ -337,10 +376,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             findings=findings,
             assets=assets,
         )
-        if args.format == "json":
-            sys.stdout.write(json.dumps(report.to_dict(), indent=2) + "\n")
-        else:
-            sys.stdout.write(_render_report_text(report) + "\n")
+        _emit_report(
+            report, fmt=args.format, output_path=args.output, no_color=args.no_color
+        )
         fail_on = Severity(args.fail_on) if args.fail_on else None
         return evaluate_exit_code(report, fail_on)
     if args.command == "ssh-keygen":
@@ -364,10 +402,30 @@ def main(argv: Sequence[str] | None = None) -> int:
             findings=findings,
             assets=assets,
         )
-        if args.format == "json":
-            sys.stdout.write(json.dumps(report.to_dict(), indent=2) + "\n")
-        else:
-            sys.stdout.write(_render_report_text(report) + "\n")
+        _emit_report(
+            report, fmt=args.format, output_path=args.output, no_color=args.no_color
+        )
+        fail_on = Severity(args.fail_on) if args.fail_on else None
+        return evaluate_exit_code(report, fail_on)
+    if args.command == "audit":
+        profile = Profile(args.profile)
+        report = run_audit(
+            path=args.path,
+            hosts=args.hosts,
+            profile=profile,
+            include_system=not args.skip_system,
+            include_ssh=not args.skip_ssh,
+            include_scan=not args.skip_scan,
+            ssh_dir=Path(args.ssh_dir) if args.ssh_dir else None,
+            ssh_host=args.ssh_host,
+            ssh_port=args.ssh_port,
+            tls_timeout=args.timeout,
+            ca_file=args.ca_file,
+            tool_version=__version__,
+        )
+        _emit_report(
+            report, fmt=args.format, output_path=args.output, no_color=args.no_color
+        )
         fail_on = Severity(args.fail_on) if args.fail_on else None
         return evaluate_exit_code(report, fail_on)
     return 2

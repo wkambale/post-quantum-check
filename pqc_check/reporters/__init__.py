@@ -1,0 +1,51 @@
+from __future__ import annotations
+
+from pqc_check.models import AuditReport
+from pqc_check.reporters.cyclonedx import render_cyclonedx
+from pqc_check.reporters.json_reporter import render_json
+from pqc_check.reporters.markdown import render_markdown
+from pqc_check.reporters.sarif import render_sarif
+from pqc_check.reporters.terminal import render_terminal
+
+REPORT_FORMATS: tuple[str, ...] = (
+    "terminal",
+    "text",
+    "json",
+    "markdown",
+    "cyclonedx",
+    "sarif",
+)
+
+
+def render_report(
+    report: AuditReport,
+    fmt: str = "terminal",
+    *,
+    color: bool = True,
+) -> str:
+    """Render an ``AuditReport`` in the requested format."""
+    normalized = fmt.strip().lower()
+    if normalized in ("terminal", "text"):
+        return render_terminal(report, color=color and normalized == "terminal")
+    if normalized == "json":
+        return render_json(report)
+    if normalized == "markdown":
+        return render_markdown(report)
+    if normalized == "cyclonedx":
+        return render_cyclonedx(report)
+    if normalized == "sarif":
+        return render_sarif(report)
+    raise ValueError(
+        f"Unsupported report format {fmt!r}. Expected one of: {', '.join(REPORT_FORMATS)}"
+    )
+
+
+__all__ = [
+    "REPORT_FORMATS",
+    "render_cyclonedx",
+    "render_json",
+    "render_markdown",
+    "render_report",
+    "render_sarif",
+    "render_terminal",
+]
