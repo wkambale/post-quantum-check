@@ -56,22 +56,18 @@ jobs:
               version_tag = ver
 
           image = f"ghcr.io/{os.environ['REPO_OWNER'].lower()}/post-quantum-check"
-          short_sha = os.environ["GITHUB_SHA"][:7]
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
               out.write(f"image={image}\n")
               out.write(f"version_tag={version_tag}\n")
-              out.write(f"sha_tag=sha-{short_sha}\n")
           PY
 
       - name: Build and smoke-test container image
         env:
           IMAGE: ${{ steps.meta.outputs.image }}
           VERSION_TAG: ${{ steps.meta.outputs.version_tag }}
-          SHA_TAG: ${{ steps.meta.outputs.sha_tag }}
         run: |
           docker build \
             --tag "${IMAGE}:${VERSION_TAG}" \
-            --tag "${IMAGE}:${SHA_TAG}" \
             --tag "${IMAGE}:latest" \
             .
           docker run --rm "${IMAGE}:${VERSION_TAG}" --version
@@ -84,18 +80,16 @@ jobs:
           GHCR_ACTOR: ${{ github.actor }}
           IMAGE: ${{ steps.meta.outputs.image }}
           VERSION_TAG: ${{ steps.meta.outputs.version_tag }}
-          SHA_TAG: ${{ steps.meta.outputs.sha_tag }}
         run: |
           echo "${GHCR_TOKEN}" | docker login ghcr.io -u "${GHCR_ACTOR}" --password-stdin
-          docker push "${IMAGE}:${VERSION_TAG}"
-          docker push "${IMAGE}:${SHA_TAG}"
           docker push "${IMAGE}:latest"
+          docker push "${IMAGE}:${VERSION_TAG}"
           DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' "${IMAGE}:${VERSION_TAG}" | cut -d'@' -f2)
           echo "digest=${DIGEST}" >> "${GITHUB_OUTPUT}"
 
-      - name: Attest container build provenance
+      - name: Attest container build provenance (GitHub Attestations)
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ steps.meta.outputs.image }}
           subject-digest: ${{ steps.push.outputs.digest }}
-          push-to-registry: true
+          push-to-registry: false
