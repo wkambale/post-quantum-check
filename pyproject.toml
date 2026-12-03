@@ -9,7 +9,7 @@ description = "Post-Quantum Check: readiness auditor, CBOM generator, and hybrid
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 authors = [
     {name = "Wesley Kambale"},
 ]
@@ -33,11 +33,10 @@ classifiers = [
     "Intended Audience :: Developers",
     "Intended Audience :: System Administrators",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Security :: Cryptography",
 ]
 # Core auditor has zero runtime dependencies for minimal supply-chain risk.
@@ -74,7 +73,7 @@ Changelog = "https://github.com/wkambale/pqc-check/blob/main/CHANGELOG.md"
 
 [tool.mypy]
 strict = true
-python_version = "3.10"
+python_version = "3.12"
 explicit_package_bases = true
 namespace_packages = true
 
@@ -86,7 +85,7 @@ warn_unused_ignores = false
 
 [tool.ruff]
 line-length = 88
-target-version = "py310"
+target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "B", "UP", "SIM", "RUF", "S"]

@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from enum import Enum
+from datetime import UTC, datetime
+from enum import StrEnum
 from typing import Any
 
 _PRIVATE_KEY_BLOCK_RE = re.compile(
@@ -27,14 +27,14 @@ _SENSITIVE_KEY_NAMES = frozenset(
 _KEY_NORM_RE = re.compile(r"[_-]+")
 
 
-class Profile(str, Enum):
+class Profile(StrEnum):
     """Supported post-quantum migration policy profiles."""
 
     HYBRID = "hybrid"
     CNSA2 = "cnsa2"
 
 
-class Severity(str, Enum):
+class Severity(StrEnum):
     """Normalized finding severity with deterministic ordering."""
 
     INFO = "info"
@@ -60,7 +60,7 @@ _SEVERITY_ORDER: dict[Severity, int] = {
 }
 
 
-class CheckStatus(str, Enum):
+class CheckStatus(StrEnum):
     """Execution outcome of a single post-quantum readiness check."""
 
     PASS = "pass"
@@ -69,7 +69,7 @@ class CheckStatus(str, Enum):
     SKIP = "skip"
 
 
-class Urgency(str, Enum):
+class Urgency(StrEnum):
     """Prioritization category separating HNDL confidentiality from signing timelines."""
 
     HNDL_IMMEDIATE = "hndl_immediate"
@@ -180,7 +180,7 @@ class AuditReport:
     findings: list[Finding] = field(default_factory=list)
     assets: list[CryptoAsset] = field(default_factory=list)
     generated_at: str = field(
-        default_factory=lambda: datetime.now(timezone.utc)
+        default_factory=lambda: datetime.now(UTC)
         .isoformat(timespec="seconds")
         .replace("+00:00", "Z")
     )
