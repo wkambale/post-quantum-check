@@ -13,6 +13,7 @@ from pqc_check.auditors import (
     audit_ssh,
     audit_system,
     audit_tls_endpoints,
+    scan_codebase,
 )
 from pqc_check.models import (
     AuditReport,
@@ -84,5 +85,6 @@ __all__ = [
     "redact_metadata",
     "redact_sensitive_text",
     "render_ssh_keygen_plan",
+    "scan_codebase",
     "version_at_least",
 ]
