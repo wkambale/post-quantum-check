@@ -6,8 +6,11 @@ from importlib.metadata import version as _package_version
 from pqc_check.auditors import (
     CommandResult,
     CommandRunner,
+    SshHostProber,
+    SshHostProbeResult,
     TlsProber,
     TlsProbeResult,
+    audit_ssh,
     audit_system,
     audit_tls_endpoints,
 )
@@ -33,6 +36,14 @@ from pqc_check.policy import (
     parse_semver,
     version_at_least,
 )
+from pqc_check.ssh_keygen import (
+    HARDENED_SSH_CONFIG_BLOCK,
+    HARDENED_SSHD_DROPIN,
+    SshKeygenPlan,
+    apply_ssh_keygen_plan,
+    build_ssh_keygen_plan,
+    render_ssh_keygen_plan,
+)
 
 try:
     __version__ = _package_version("pqc-check")
@@ -42,6 +53,8 @@ except PackageNotFoundError:
 __all__ = [
     "CNSA2_MILESTONES",
     "CNSA2_POLICY",
+    "HARDENED_SSHD_DROPIN",
+    "HARDENED_SSH_CONFIG_BLOCK",
     "HYBRID_POLICY",
     "AlgorithmAssessment",
     "AuditReport",
@@ -53,16 +66,23 @@ __all__ = [
     "PolicySpec",
     "Profile",
     "Severity",
+    "SshHostProbeResult",
+    "SshHostProber",
+    "SshKeygenPlan",
     "TlsProbeResult",
     "TlsProber",
     "Urgency",
     "__version__",
+    "apply_ssh_keygen_plan",
     "assess_algorithm",
+    "audit_ssh",
     "audit_system",
     "audit_tls_endpoints",
+    "build_ssh_keygen_plan",
     "get_policy",
     "parse_semver",
     "redact_metadata",
     "redact_sensitive_text",
+    "render_ssh_keygen_plan",
     "version_at_least",
 ]
