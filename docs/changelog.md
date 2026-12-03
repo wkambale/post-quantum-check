@@ -1,0 +1,19 @@
+# Changelog
+
+All notable changes to Post-Quantum Check (`post-quantum-check`) are documented here.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - 2026-12-03
+
+### Added
+
+- Core models (`Finding`, `CryptoAsset`, `AuditReport`), automatic PEM and metadata secret redaction, and policy engine supporting `hybrid` (default) and strict `cnsa2` profiles.
+- Local system and runtime auditor (`post-quantum-check system`) covering OpenSSL 3.5+, OpenSSH 10.0+, Python `ssl` and `cryptography`, Node.js 24.7+/26, and Go 1.24+.
+- Live TLS endpoint auditor (`post-quantum-check tls`) checking TLS 1.3, hybrid `X25519MLKEM768` / `SecP384r1MLKEM1024`, and `TLS_AES_256_GCM_SHA384` via OpenSSL 3.5+ with stdlib fallback.
+- SSH key, config, and RFC 4253 remote KEXINIT auditor (`post-quantum-check ssh`), dry-run-first cross-OS keygen helper (`post-quantum-check ssh-keygen`), and standalone macOS, Linux, and Windows PowerShell scripts under `scripts/`.
+- Static codebase, reverse-proxy config, and dependency manifest CBOM scanner (`post-quantum-check scan`) covering `pyproject.toml`, `requirements*.txt`, `package.json`, `go.mod`, `Cargo.toml`, `pom.xml`, and `Dockerfile` with `.pqcignore` and inline suppression support.
+- Five deterministic report renderers: Terminal (ANSI and `--no-color`), JSON, Markdown, CycloneDX 1.6 CBOM JSON, and SARIF 2.1.0 for GitHub Code Scanning.
+- Combined `post-quantum-check audit` command, non-root multi-stage `Dockerfile` published to GitHub Packages (`ghcr.io/wkambale/post-quantum-check`), and reusable composite GitHub Action (`wkambale/post-quantum-check@v0.1.0`).
+- Zero-dependency Node.js and TypeScript CLI package (`packages/js/`) published on npm (`post-quantum-check`) with full command and reporter parity tested across Node 22, 24, and 26.
+- MkDocs Material documentation site with migration playbooks and permanent architecture invariant tests.

@@ -148,6 +148,8 @@ jobs:
           sha256sum -c SHA256SUMS.txt
           rm SHA256SUMS.txt
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+        with:
+          skip-existing: true
 
   publish-npm:
     needs: verify
@@ -173,7 +175,15 @@ jobs:
       - name: Publish to npm via Trusted Publishing (OIDC)
         env:
           NODE_AUTH_TOKEN: ""
+          TARGET_TAG: ${{ needs.verify.outputs.tag }}
         run: |
           npm --version
+          PKG_VER="${TARGET_TAG#v}"
+          EXISTING=$(npm view "post-quantum-check@${PKG_VER}" version 2>/dev/null || true)
+          if [ "${EXISTING}" = "${PKG_VER}" ]; then
+            echo "post-quantum-check@${PKG_VER} is already published on npm; verifying live CLI."
+            npx --yes "post-quantum-check@${PKG_VER}" --version
+            exit 0
+          fi
           TARBALL=$(ls artifacts/*.tgz)
           npm publish "${GITHUB_WORKSPACE}/${TARBALL}" --access public --provenance
