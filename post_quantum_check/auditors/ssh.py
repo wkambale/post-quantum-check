@@ -180,7 +180,7 @@ def _audit_local_keys(
                 urgency=Urgency.HYGIENE,
                 target=str(ssh_dir),
                 message=f"No *.pub keys found under {ssh_dir}.",
-                remediation="Run `post-quantum-check ssh-keygen --dry-run` to view safe key creation commands.",
+                remediation="Run `post-quantum-check ssh-keygen` to preview safe key creation commands (dry-run by default).",
             )
         )
         return

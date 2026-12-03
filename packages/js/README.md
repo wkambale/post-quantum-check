@@ -16,5 +16,8 @@ npx post-quantum-check tls api.example.com
 npx post-quantum-check ssh
 npx post-quantum-check ssh-keygen
 npx post-quantum-check scan . --format cyclonedx --output cbom.json
+npx post-quantum-check audit . --hosts api.example.com --format terminal
 npx post-quantum-check audit . --format sarif --output pqc-report.sarif --fail-on high
 ```
+
+Pass `--verbose` for exhaustive per-file terminal details, `--quiet` to suppress live `stderr` progress, or `--allow-broad-scan` / `--max-files <n>` to adjust targeted scan boundaries.

@@ -14,6 +14,7 @@ import {
   defaultCommandRunner,
   evaluateSshHostProbe,
   evaluateTlsProbe,
+  isBroadSystemPath,
   parseHostTarget,
   parseOpenSslSClientOutput,
   parseSshKexInitPayload,
@@ -451,5 +452,77 @@ describe("codebase scanner", () => {
     expect(() => scanCodebase(path.join(dir, "missing"))).toThrow(
       /does not exist/,
     );
+  });
+
+  it("skips hidden dirs, pyvenv.cfg virtualenvs, unreadable dirs, and enforces broad/file-limit guards", () => {
+    const dir = makeTempDir("pqc-targeted-");
+    fs.mkdirSync(path.join(dir, ".cache"));
+    fs.writeFileSync(
+      path.join(dir, ".cache", "bad.py"),
+      "hashlib.md5(b'skip')\n",
+    );
+    fs.mkdirSync(path.join(dir, ".github", "workflows"), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, ".github", "workflows", "ci.yml"),
+      "cipher: aes-256-gcm\n",
+    );
+
+    const venvDir = path.join(dir, "customEnv");
+    fs.mkdirSync(path.join(venvDir, "lib"), { recursive: true });
+    fs.writeFileSync(path.join(venvDir, "pyvenv.cfg"), "home = /usr/bin\n");
+    fs.writeFileSync(
+      path.join(venvDir, "lib", "bad.py"),
+      "hashlib.md5(b'venv')\n",
+    );
+
+    fs.writeFileSync(path.join(dir, "a.py"), "hashlib.md5(b'a')\n");
+    fs.writeFileSync(path.join(dir, "b.py"), "hashlib.md5(b'b')\n");
+    fs.writeFileSync(path.join(dir, "c.py"), "hashlib.md5(b'c')\n");
+
+    const lockedDir = path.join(dir, "locked");
+    fs.mkdirSync(lockedDir);
+    fs.writeFileSync(path.join(lockedDir, "secret.py"), "hashlib.md5(b'x')\n");
+    const canChmod =
+      process.platform !== "win32" &&
+      typeof process.geteuid === "function" &&
+      process.geteuid() !== 0;
+    if (canChmod) {
+      fs.chmodSync(lockedDir, 0o000);
+    }
+
+    try {
+      const { findings } = scanCodebase(dir);
+      expect(
+        findings.every((f) => !(f.location ?? "").includes(".cache")),
+      ).toBe(true);
+      expect(
+        findings.every((f) => !(f.location ?? "").includes("customEnv")),
+      ).toBe(true);
+      expect(
+        findings.some((f) =>
+          (f.location ?? "").includes(".github/workflows/ci.yml"),
+        ),
+      ).toBe(true);
+      if (canChmod) {
+        expect(findings.some((f) => f.id === "SCAN-SKIPPED-UNREADABLE")).toBe(
+          true,
+        );
+      }
+
+      const limited = scanCodebase(dir, "hybrid", { maxFiles: 2 });
+      expect(
+        limited.findings.some((f) => f.id === "SCAN-FILE-LIMIT-REACHED"),
+      ).toBe(true);
+    } finally {
+      if (canChmod) {
+        fs.chmodSync(lockedDir, 0o700);
+      }
+    }
+
+    const home = os.homedir();
+    expect(isBroadSystemPath(home)).toBe(true);
+    expect(isBroadSystemPath(path.parse(dir).root)).toBe(true);
+    expect(isBroadSystemPath(dir)).toBe(false);
+    expect(() => scanCodebase(home)).toThrow(/Refusing to recursively scan/);
   });
 });

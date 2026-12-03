@@ -1,4 +1,11 @@
-import { scanCodebase } from "./auditors/codebase.js";
+import * as fs from "node:fs";
+import * as path from "node:path";
+
+import {
+  DEFAULT_MAX_SCAN_FILES,
+  isBroadSystemPath,
+  scanCodebase,
+} from "./auditors/codebase.js";
 import type { SshHostProber } from "./auditors/ssh.js";
 import { auditSsh } from "./auditors/ssh.js";
 import type { CommandRunner } from "./auditors/system.js";
@@ -6,7 +13,7 @@ import { auditSystem } from "./auditors/system.js";
 import type { TlsProber } from "./auditors/tls.js";
 import { auditTlsEndpoints } from "./auditors/tls.js";
 import type { AuditReport, CryptoAsset, Finding, Profile } from "./models.js";
-import { buildAuditReport } from "./models.js";
+import { buildAuditReport, createFinding } from "./models.js";
 
 export interface RunAuditOptions {
   path?: string | null;
@@ -15,6 +22,8 @@ export interface RunAuditOptions {
   includeSystem?: boolean;
   includeSsh?: boolean;
   includeScan?: boolean;
+  allowBroadScan?: boolean;
+  maxFiles?: number;
   sshDir?: string;
   sshHost?: string | null;
   sshPort?: number;
@@ -23,6 +32,7 @@ export interface RunAuditOptions {
   runner?: CommandRunner;
   tlsProber?: TlsProber;
   sshProber?: SshHostProber;
+  onStep?: (message: string) => void;
 }
 
 export async function runAudit(
@@ -32,13 +42,34 @@ export async function runAudit(
   const findings: Finding[] = [];
   const assets: CryptoAsset[] = [];
 
-  if (options.includeSystem ?? true) {
+  const includeSystem = options.includeSystem ?? true;
+  const includeSsh = options.includeSsh ?? true;
+  const hasHosts = Boolean(options.hosts && options.hosts.length > 0);
+  const runScan = Boolean((options.includeScan ?? true) && options.path);
+  const totalSteps =
+    Number(includeSystem) +
+    Number(includeSsh) +
+    Number(hasHosts) +
+    Number(runScan);
+  let step = 0;
+
+  const emitStep = (label: string): void => {
+    step += 1;
+    options.onStep?.(`[${step}/${Math.max(1, totalSteps)}] ${label}`);
+  };
+
+  if (includeSystem) {
+    emitStep("Auditing local system and runtimes...");
     const sys = auditSystem(profile, { runner: options.runner });
     findings.push(...sys.findings);
     assets.push(...sys.assets);
   }
 
-  if (options.includeSsh ?? true) {
+  if (includeSsh) {
+    const sshLabel = options.sshHost
+      ? `Auditing SSH keys and remote host (${options.sshHost}:${options.sshPort ?? 22})...`
+      : "Auditing local SSH keys and configuration...";
+    emitStep(sshLabel);
     const ssh = await auditSsh({
       profile,
       sshDir: options.sshDir,
@@ -50,7 +81,11 @@ export async function runAudit(
     assets.push(...ssh.assets);
   }
 
-  if (options.hosts && options.hosts.length > 0) {
+  if (hasHosts && options.hosts) {
+    const preview =
+      options.hosts.slice(0, 3).join(", ") +
+      (options.hosts.length > 3 ? ` (+${options.hosts.length - 3} more)` : "");
+    emitStep(`Probing live TLS endpoints (${preview})...`);
     const tls = await auditTlsEndpoints(options.hosts, {
       profile,
       timeoutMs: options.tlsTimeoutMs,
@@ -62,10 +97,38 @@ export async function runAudit(
     assets.push(...tls.assets);
   }
 
-  if ((options.includeScan ?? true) && options.path) {
-    const scan = scanCodebase(options.path, profile);
-    findings.push(...scan.findings);
-    assets.push(...scan.assets);
+  if (runScan && options.path) {
+    const resolved = path.resolve(options.path);
+    const allowBroadScan = options.allowBroadScan ?? false;
+    const isDir =
+      fs.existsSync(resolved) && fs.statSync(resolved).isDirectory();
+    if (isDir && !allowBroadScan && isBroadSystemPath(resolved)) {
+      emitStep(
+        `Skipping codebase scan (broad directory '${resolved}'; pass a project path or --allow-broad-scan)`,
+      );
+      findings.push(
+        createFinding({
+          id: "SCAN-SKIPPED-BROAD-PATH",
+          title: "Skipped recursive codebase scan of home or system directory",
+          category: "codebase",
+          severity: "info",
+          status: "skip",
+          urgency: "hygiene",
+          target: resolved,
+          message: `Skipped recursive scan of broad directory '${resolved}' so the audit stays fast and targeted. System, SSH, and TLS checks still ran.`,
+          remediation:
+            "Run inside a project directory, pass a specific path (e.g. `post-quantum-check audit ./my-project`), or pass --allow-broad-scan.",
+        }),
+      );
+    } else {
+      emitStep(`Scanning codebase (${resolved})...`);
+      const scan = scanCodebase(resolved, profile, {
+        allowBroadScan,
+        maxFiles: options.maxFiles ?? DEFAULT_MAX_SCAN_FILES,
+      });
+      findings.push(...scan.findings);
+      assets.push(...scan.assets);
+    }
   }
 
   return buildAuditReport(profile, findings, assets);

@@ -3,7 +3,7 @@ import * as path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { runAudit } from "./audit.js";
-import { scanCodebase } from "./auditors/codebase.js";
+import { DEFAULT_MAX_SCAN_FILES, scanCodebase } from "./auditors/codebase.js";
 import { auditSsh } from "./auditors/ssh.js";
 import { auditSystem } from "./auditors/system.js";
 import { auditTlsEndpoints } from "./auditors/tls.js";
@@ -28,6 +28,7 @@ export interface CliIo {
   stdout: (text: string) => void;
   stderr: (text: string) => void;
   isTTY?: boolean;
+  isStderrTTY?: boolean;
 }
 
 const HELP_TEXT = `Usage: post-quantum-check <command> [options]
@@ -46,6 +47,10 @@ Common options:
   --format <fmt>          terminal, text, json, markdown, cyclonedx, or sarif
   --output <file>         Write report to file instead of stdout
   --no-color              Disable ANSI color output
+  --verbose               Show all individual findings and file locations in terminal output
+  -q, --quiet             Suppress live progress messages on stderr
+  --allow-broad-scan      Allow recursively scanning home or broad system directories
+  --max-files <n>         Maximum source and manifest files to scan (default: ${DEFAULT_MAX_SCAN_FILES})
   --fail-on <severity>    Exit 1 if any non-passing finding meets low|medium|high|critical
   --version               Show version and exit
   --help                  Show this help text
@@ -78,6 +83,9 @@ function parseArgs(argv: readonly string[]): ParsedArgs {
   const flags: Record<string, string | boolean | string[]> = {};
   const boolFlags = new Set([
     "no-color",
+    "verbose",
+    "quiet",
+    "allow-broad-scan",
     "apply",
     "force",
     "skip-system",
@@ -96,6 +104,10 @@ function parseArgs(argv: readonly string[]): ParsedArgs {
     }
     if (token === "-v" || token === "--version") {
       flags.version = true;
+      continue;
+    }
+    if (token === "-q" || token === "--quiet") {
+      flags.quiet = true;
       continue;
     }
     if (token.startsWith("--")) {
@@ -139,6 +151,48 @@ function boolFlag(
   return flags[name] === true;
 }
 
+function makeProgressLogger(
+  flags: Record<string, string | boolean | string[]>,
+  io: CliIo,
+): ((message: string) => void) | undefined {
+  if (boolFlag(flags, "quiet")) {
+    return undefined;
+  }
+  const fmt = (strFlag(flags, "format") ?? "terminal").toLowerCase();
+  const outputPath = strFlag(flags, "output");
+  if (!io.isStderrTTY && !outputPath && fmt !== "terminal" && fmt !== "text") {
+    return undefined;
+  }
+  return (message: string) => {
+    io.stderr(`${message}\n`);
+  };
+}
+
+function emitDone(
+  progress: ((message: string) => void) | undefined,
+  startedAtMs: number,
+  outputPath: string | undefined,
+): void {
+  if (!progress) return;
+  const elapsedSec = ((Date.now() - startedAtMs) / 1000).toFixed(1);
+  if (outputPath) {
+    progress(`Done in ${elapsedSec}s (report written to ${outputPath}).`);
+  } else {
+    progress(`Done in ${elapsedSec}s.\n`);
+  }
+}
+
+function parseMaxFiles(raw: string | undefined): number {
+  if (raw === undefined) return DEFAULT_MAX_SCAN_FILES;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed) || parsed < 1) {
+    throw new Error(
+      `Invalid --max-files value '${raw}'. Expected a positive integer.`,
+    );
+  }
+  return parsed;
+}
+
 function emitReport(
   report: AuditReport,
   flags: Record<string, string | boolean | string[]>,
@@ -151,7 +205,12 @@ function emitReport(
     !outputPath &&
     !process.env.NO_COLOR &&
     Boolean(io.isTTY);
-  const rendered = renderReport(report, fmt, useColor);
+  const rendered = renderReport(
+    report,
+    fmt,
+    useColor,
+    boolFlag(flags, "verbose"),
+  );
   if (outputPath) {
     fs.mkdirSync(path.dirname(path.resolve(outputPath)), { recursive: true });
     fs.writeFileSync(outputPath, `${rendered}\n`, "utf8");
@@ -166,6 +225,7 @@ export async function runCli(
     stdout: (s) => process.stdout.write(s),
     stderr: (s) => process.stderr.write(s),
     isTTY: Boolean(process.stdout.isTTY),
+    isStderrTTY: Boolean(process.stderr.isTTY),
   },
 ): Promise<number> {
   try {
@@ -222,8 +282,12 @@ export async function runCli(
 
     if (command === "system") {
       const profile = parseProfile(strFlag(flags, "profile"));
+      const progress = makeProgressLogger(flags, io);
+      const started = Date.now();
+      progress?.("Auditing local system and runtimes...");
       const { findings, assets } = auditSystem(profile);
       const report = buildAuditReport(profile, findings, assets);
+      emitDone(progress, started, strFlag(flags, "output"));
       emitReport(report, flags, io);
       return evaluateExitCode(report, parseSeverity(strFlag(flags, "fail-on")));
     }
@@ -235,6 +299,9 @@ export async function runCli(
         return 2;
       }
       const profile = parseProfile(strFlag(flags, "profile"));
+      const progress = makeProgressLogger(flags, io);
+      const started = Date.now();
+      progress?.(`Probing ${hosts.length} live TLS endpoint(s)...`);
       const timeoutSec = Number.parseFloat(strFlag(flags, "timeout") ?? "8");
       const { findings, assets } = await auditTlsEndpoints(hosts, {
         profile,
@@ -242,12 +309,16 @@ export async function runCli(
         caFile: strFlag(flags, "ca-file") ?? null,
       });
       const report = buildAuditReport(profile, findings, assets);
+      emitDone(progress, started, strFlag(flags, "output"));
       emitReport(report, flags, io);
       return evaluateExitCode(report, parseSeverity(strFlag(flags, "fail-on")));
     }
 
     if (command === "ssh") {
       const profile = parseProfile(strFlag(flags, "profile"));
+      const progress = makeProgressLogger(flags, io);
+      const started = Date.now();
+      progress?.("Auditing SSH keys and configuration...");
       const port = Number.parseInt(strFlag(flags, "port") ?? "22", 10);
       const { findings, assets } = await auditSsh({
         profile,
@@ -256,6 +327,7 @@ export async function runCli(
         port,
       });
       const report = buildAuditReport(profile, findings, assets);
+      emitDone(progress, started, strFlag(flags, "output"));
       emitReport(report, flags, io);
       return evaluateExitCode(report, parseSeverity(strFlag(flags, "fail-on")));
     }
@@ -281,8 +353,15 @@ export async function runCli(
     if (command === "scan") {
       const targetPath = positionals[1] ?? ".";
       const profile = parseProfile(strFlag(flags, "profile"));
-      const { findings, assets } = scanCodebase(targetPath, profile);
+      const progress = makeProgressLogger(flags, io);
+      const started = Date.now();
+      progress?.(`Scanning codebase (${path.resolve(targetPath)})...`);
+      const { findings, assets } = scanCodebase(targetPath, profile, {
+        allowBroadScan: boolFlag(flags, "allow-broad-scan"),
+        maxFiles: parseMaxFiles(strFlag(flags, "max-files")),
+      });
       const report = buildAuditReport(profile, findings, assets);
+      emitDone(progress, started, strFlag(flags, "output"));
       emitReport(report, flags, io);
       return evaluateExitCode(report, parseSeverity(strFlag(flags, "fail-on")));
     }
@@ -290,6 +369,8 @@ export async function runCli(
     if (command === "audit") {
       const targetPath = positionals[1] ?? ".";
       const profile = parseProfile(strFlag(flags, "profile"));
+      const progress = makeProgressLogger(flags, io);
+      const started = Date.now();
       const hostsFlag = flags.hosts;
       const hosts = Array.isArray(hostsFlag) ? hostsFlag : [];
       const timeoutSec = Number.parseFloat(strFlag(flags, "timeout") ?? "8");
@@ -301,12 +382,16 @@ export async function runCli(
         includeSystem: !boolFlag(flags, "skip-system"),
         includeSsh: !boolFlag(flags, "skip-ssh"),
         includeScan: !boolFlag(flags, "skip-scan"),
+        allowBroadScan: boolFlag(flags, "allow-broad-scan"),
+        maxFiles: parseMaxFiles(strFlag(flags, "max-files")),
         sshDir: strFlag(flags, "ssh-dir"),
         sshHost: strFlag(flags, "ssh-host") ?? null,
         sshPort,
         tlsTimeoutMs: Math.max(500, Math.round(timeoutSec * 1000)),
         caFile: strFlag(flags, "ca-file") ?? null,
+        onStep: progress,
       });
+      emitDone(progress, started, strFlag(flags, "output"));
       emitReport(report, flags, io);
       return evaluateExitCode(report, parseSeverity(strFlag(flags, "fail-on")));
     }

@@ -43,72 +43,338 @@ const SEVERITY_COLOR: Record<Severity, string> = {
   critical: ANSI_BOLD + ANSI_RED,
 };
 
+const STATUS_ORDER: Record<CheckStatus, number> = {
+  fail: 0,
+  warn: 1,
+  skip: 2,
+  pass: 3,
+};
+
+const SEVERITY_RANK: Record<Severity, number> = {
+  info: 0,
+  low: 1,
+  medium: 2,
+  high: 3,
+  critical: 4,
+};
+
+const CATEGORY_ORDER: readonly (readonly [string, string])[] = [
+  ["system", "System and runtimes"],
+  ["tls", "Live TLS endpoints"],
+  ["ssh", "SSH keys and configuration"],
+  ["dependency", "Dependencies and containers"],
+  ["codebase", "Codebase findings"],
+];
+
+const GROUPED_CATEGORIES = new Set(["dependency", "codebase"]);
+const MAX_SAMPLE_LOCATIONS = 5;
+const MAX_PRIORITY_ACTIONS = 5;
+
 function style(text: string, code: string, color: boolean): string {
   return color && code ? `${code}${text}${ANSI_RESET}` : text;
 }
 
-export function renderTerminal(report: AuditReport, color = true): string {
+function sectionCounts(findings: readonly Finding[]): string {
+  const counts: Record<CheckStatus, number> = {
+    fail: 0,
+    warn: 0,
+    pass: 0,
+    skip: 0,
+  };
+  for (const item of findings) {
+    counts[item.status] += 1;
+  }
+  const order: readonly CheckStatus[] = ["fail", "warn", "pass", "skip"];
+  return order
+    .filter((st) => counts[st] > 0)
+    .map((st) => `${counts[st]} ${st}`)
+    .join(", ");
+}
+
+function formatSingleFinding(
+  finding: Finding,
+  color: boolean,
+  showLocation = true,
+): string[] {
+  const statusTag = style(
+    `[${finding.status.toUpperCase().padEnd(4, " ")}]`,
+    STATUS_COLOR[finding.status],
+    color,
+  );
+  const sevTag =
+    finding.status === "fail" || finding.status === "warn"
+      ? style(
+          `[${finding.severity.toUpperCase().padEnd(8, " ")}]`,
+          SEVERITY_COLOR[finding.severity],
+          color,
+        )
+      : " ".repeat(10);
+  const hndlTag =
+    (finding.status === "fail" || finding.status === "warn") &&
+    finding.urgency === "hndl_immediate"
+      ? ` ${style("[HNDL]", ANSI_BOLD + ANSI_RED, color)}`
+      : "";
+  const loc =
+    showLocation && finding.location && finding.location !== finding.target
+      ? ` @ ${finding.location}`
+      : "";
+  const targetPart = finding.target ? ` (${finding.target}${loc})` : "";
+  const lines = [
+    `  ${statusTag} ${sevTag} ${finding.id}  ${finding.title}${targetPart}${hndlTag}`,
+    `         ${finding.message}`,
+  ];
+  if (
+    (finding.status === "warn" || finding.status === "fail") &&
+    finding.remediation &&
+    finding.remediation !== "None required."
+  ) {
+    lines.push(`         Fix: ${finding.remediation}`);
+  } else if (
+    finding.status === "skip" &&
+    finding.remediation &&
+    finding.remediation !== "None required."
+  ) {
+    lines.push(`         Action: ${finding.remediation}`);
+  }
+  return lines;
+}
+
+function formatGroupedFindings(
+  findings: readonly Finding[],
+  color: boolean,
+): string[] {
+  const groups = new Map<string, Finding[]>();
+  for (const item of findings) {
+    const key = `${item.status}|${item.severity}|${item.id}`;
+    const list = groups.get(key) ?? [];
+    list.push(item);
+    groups.set(key, list);
+  }
+
+  const ordered = Array.from(groups.values()).sort((a, b) => {
+    const fa = a[0]!;
+    const fb = b[0]!;
+    const stDiff = STATUS_ORDER[fa.status] - STATUS_ORDER[fb.status];
+    if (stDiff !== 0) return stDiff;
+    const sevDiff = SEVERITY_RANK[fb.severity] - SEVERITY_RANK[fa.severity];
+    if (sevDiff !== 0) return sevDiff;
+    return fa.id.localeCompare(fb.id);
+  });
+
+  const lines: string[] = [];
+  for (const items of ordered) {
+    const first = items[0]!;
+    const count = items.length;
+    const statusTag = style(
+      `[${first.status.toUpperCase().padEnd(4, " ")}]`,
+      STATUS_COLOR[first.status],
+      color,
+    );
+
+    if (first.status === "pass") {
+      const noun = count === 1 ? "location" : "locations";
+      lines.push(
+        `  ${statusTag} ${" ".repeat(10)} ${first.id}  ${first.title} (${count} ${noun})`,
+      );
+      continue;
+    }
+
+    if (first.status === "skip") {
+      for (const skipItem of items) {
+        lines.push(...formatSingleFinding(skipItem, color, false));
+      }
+      continue;
+    }
+
+    const sevTag = style(
+      `[${first.severity.toUpperCase().padEnd(8, " ")}]`,
+      SEVERITY_COLOR[first.severity],
+      color,
+    );
+    const hndlTag =
+      first.urgency === "hndl_immediate"
+        ? ` ${style("[HNDL]", ANSI_BOLD + ANSI_RED, color)}`
+        : "";
+    const noun = count === 1 ? "occurrence" : "occurrences";
+    lines.push(
+      `  ${statusTag} ${sevTag} ${first.id}  ${first.title} (${count} ${noun})${hndlTag}`,
+    );
+
+    const locations: string[] = [];
+    const seenLocs = new Set<string>();
+    for (const item of items) {
+      const loc = item.location ?? item.target;
+      if (loc && !seenLocs.has(loc)) {
+        seenLocs.add(loc);
+        locations.push(loc);
+      }
+    }
+    if (locations.length > 0) {
+      const sample = locations.slice(0, MAX_SAMPLE_LOCATIONS);
+      const extra = locations.length - sample.length;
+      const label = locations.length === 1 ? "Location" : "Locations";
+      const suffix = extra > 0 ? ` (+${extra} more)` : "";
+      lines.push(`         ${label}: ${sample.join(", ")}${suffix}`);
+    }
+
+    if (first.remediation && first.remediation !== "None required.") {
+      lines.push(`         Fix: ${first.remediation}`);
+    }
+  }
+  return lines;
+}
+
+function formatPriorityActions(
+  findings: readonly Finding[],
+  color: boolean,
+): string[] {
+  const groups = new Map<string, Finding[]>();
+  for (const item of findings) {
+    if (item.status === "fail" || item.status === "warn") {
+      const key = `${item.id}|${item.category}`;
+      const list = groups.get(key) ?? [];
+      list.push(item);
+      groups.set(key, list);
+    }
+  }
+  if (groups.size === 0) return [];
+
+  const ranked = Array.from(groups.values()).sort((a, b) => {
+    const fa = a[0]!;
+    const fb = b[0]!;
+    const hndlDiff =
+      (fa.urgency === "hndl_immediate" ? 0 : 1) -
+      (fb.urgency === "hndl_immediate" ? 0 : 1);
+    if (hndlDiff !== 0) return hndlDiff;
+    const sevDiff = SEVERITY_RANK[fb.severity] - SEVERITY_RANK[fa.severity];
+    if (sevDiff !== 0) return sevDiff;
+    const stDiff = STATUS_ORDER[fa.status] - STATUS_ORDER[fb.status];
+    if (stDiff !== 0) return stDiff;
+    return fa.id.localeCompare(fb.id);
+  });
+
+  const lines: string[] = [
+    style("Priority next steps (HNDL first):", ANSI_BOLD, color),
+  ];
+  const shown = ranked.slice(0, MAX_PRIORITY_ACTIONS);
+  for (let i = 0; i < shown.length; i += 1) {
+    const items = shown[i]!;
+    const first = items[0]!;
+    const sevTag = style(
+      `[${first.severity.toUpperCase().padEnd(8, " ")}]`,
+      SEVERITY_COLOR[first.severity],
+      color,
+    );
+    const hndl =
+      first.urgency === "hndl_immediate"
+        ? ` ${style("[HNDL]", ANSI_BOLD + ANSI_RED, color)}`
+        : "";
+    const scope =
+      items.length === 1
+        ? first.target
+        : `${items.length} ${GROUPED_CATEGORIES.has(first.category) ? "locations" : "targets"}`;
+    const action = first.remediation || first.title;
+    lines.push(
+      `  ${i + 1}. ${sevTag} ${first.id} (${scope})${hndl}: ${action}`,
+    );
+  }
+  const remaining = ranked.length - shown.length;
+  if (remaining > 0) {
+    lines.push(
+      `  ... and ${remaining} more rule(s); pass --verbose to inspect all.`,
+    );
+  }
+  return lines;
+}
+
+export function renderTerminal(
+  report: AuditReport,
+  color = true,
+  verbose = false,
+): string {
   const { summary } = report;
   const score = summary.readiness_score;
   const scoreColor =
     score >= 80 ? ANSI_GREEN : score >= 50 ? ANSI_YELLOW : ANSI_RED;
 
   const lines: string[] = [
-    `${style(`post-quantum-check ${report.tool_version} (${report.profile} profile)`, ANSI_BOLD, color)} | readiness score: ${style(`${score}/100`, ANSI_BOLD + scoreColor, color)}`,
+    `${style(`Post-Quantum Check ${report.tool_version} (${report.profile} profile)`, ANSI_BOLD, color)} | readiness score: ${style(`${score}/100`, ANSI_BOLD + scoreColor, color)}`,
+    "-".repeat(72),
     `Summary: ${summary.by_status.pass} pass, ${summary.by_status.warn} warn, ${summary.by_status.fail} fail, ${summary.by_status.skip} skip | CBOM assets: ${summary.total_assets}`,
     `Severities: critical=${summary.by_severity.critical}, high=${summary.by_severity.high}, medium=${summary.by_severity.medium}, low=${summary.by_severity.low}, info=${summary.by_severity.info}`,
     "",
   ];
-
-  const hndl = report.findings.filter(
-    (f) =>
-      (f.status === "fail" || f.status === "warn") &&
-      f.urgency === "hndl_immediate",
-  );
-  if (hndl.length > 0) {
-    lines.push(
-      style(
-        `Immediate Harvest-Now-Decrypt-Later (HNDL) priorities (${hndl.length}):`,
-        ANSI_BOLD + ANSI_RED,
-        color,
-      ),
-    );
-    for (const f of hndl) {
-      lines.push(`  - ${f.id} (${f.target}): ${f.title}`);
-    }
-    lines.push("");
-  }
 
   if (report.findings.length === 0) {
     lines.push("No findings recorded.");
     return lines.join("\n");
   }
 
+  const byCategory = new Map<string, Finding[]>();
   for (const finding of report.findings) {
-    const statusTag = style(
-      `[${finding.status.toUpperCase().padEnd(4, " ")}]`,
-      STATUS_COLOR[finding.status],
-      color,
-    );
-    const sevTag = style(
-      `[${finding.severity.toUpperCase().padEnd(8, " ")}]`,
-      SEVERITY_COLOR[finding.severity],
-      color,
-    );
-    const loc = finding.location ? ` @ ${finding.location}` : "";
-    lines.push(
-      `${statusTag}${sevTag} ${finding.id} ${finding.title} (${finding.target}${loc})`,
-    );
-    lines.push(`  ${finding.message}`);
-    if (
-      (finding.status === "warn" || finding.status === "fail") &&
-      finding.remediation
-    ) {
-      lines.push(`  Fix: ${finding.remediation}`);
+    const list = byCategory.get(finding.category) ?? [];
+    list.push(finding);
+    byCategory.set(finding.category, list);
+  }
+
+  const orderedSections: Array<readonly [string, string]> = [...CATEGORY_ORDER];
+  const known = new Set(CATEGORY_ORDER.map(([cat]) => cat));
+  for (const extraCat of Array.from(byCategory.keys()).sort()) {
+    if (!known.has(extraCat)) {
+      const title = extraCat
+        .replace(/_/g, " ")
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+      orderedSections.push([extraCat, title]);
     }
   }
 
-  return lines.join("\n");
+  let sectionNum = 0;
+  for (const [catKey, catTitle] of orderedSections) {
+    const catFindings = byCategory.get(catKey);
+    if (!catFindings || catFindings.length === 0) continue;
+    sectionNum += 1;
+    lines.push(
+      style(
+        `${sectionNum}. ${catTitle} (${sectionCounts(catFindings)})`,
+        ANSI_BOLD + ANSI_CYAN,
+        color,
+      ),
+    );
+    if (!verbose && GROUPED_CATEGORIES.has(catKey)) {
+      lines.push(...formatGroupedFindings(catFindings, color));
+    } else {
+      const sorted = [...catFindings].sort((a, b) => {
+        const stDiff = STATUS_ORDER[a.status] - STATUS_ORDER[b.status];
+        if (stDiff !== 0) return stDiff;
+        const sevDiff = SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity];
+        if (sevDiff !== 0) return sevDiff;
+        const tgtDiff = a.target.localeCompare(b.target);
+        if (tgtDiff !== 0) return tgtDiff;
+        return a.id.localeCompare(b.id);
+      });
+      for (const item of sorted) {
+        lines.push(...formatSingleFinding(item, color));
+      }
+    }
+    lines.push("");
+  }
+
+  const priority = formatPriorityActions(report.findings, color);
+  if (priority.length > 0) {
+    lines.push(...priority, "");
+  }
+
+  if (!verbose) {
+    lines.push(
+      style(
+        "Tip: Re-run with --verbose for per-file details, or --format markdown|cyclonedx|sarif --output <file>.",
+        ANSI_DIM,
+        color,
+      ),
+    );
+  }
+
+  return lines.join("\n").trimEnd();
 }
 
 export function renderJson(report: AuditReport): string {
@@ -386,10 +652,11 @@ export function renderReport(
   report: AuditReport,
   format: string = "terminal",
   color = true,
+  verbose = false,
 ): string {
   const norm = format.trim().toLowerCase();
   if (norm === "terminal" || norm === "text") {
-    return renderTerminal(report, color && norm === "terminal");
+    return renderTerminal(report, color && norm === "terminal", verbose);
   }
   if (norm === "json") return renderJson(report);
   if (norm === "markdown") return renderMarkdown(report);

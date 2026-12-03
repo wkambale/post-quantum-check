@@ -4,6 +4,25 @@ All notable changes to Post-Quantum Check (`post-quantum-check`) are documented 
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-03
+
+### Added
+
+- Live step-by-step progress output on `stderr` across all CLI commands (suppressed with `-q` / `--quiet` and never written to `stdout` so JSON, SARIF, and CycloneDX piping stays clean).
+- `--verbose` flag for expanding grouped terminal findings into exhaustive per-file details.
+- Targeted scanning safety guards: `--allow-broad-scan` and `--max-files` (default `5000`) flags for `scan` and `audit`, plus `is_broad_system_path` / `isBroadSystemPath` helpers.
+
+### Changed
+
+- Redesigned terminal output into numbered category sections (`System and runtimes`, `Live TLS endpoints`, `SSH keys and configuration`, `Dependencies and containers`, `Codebase findings`), grouping repeated codebase and dependency findings by rule with sample locations, a single remediation per rule, and a deduplicated `Priority next steps (HNDL first)` summary.
+- Deduplicated repeated codebase and dependency rule penalties in `readiness_score()` so a single recurring rule does not immediately drop scores to `0/100`.
+
+### Fixed
+
+- Prevented `EACCES` / `PermissionError` crashes when traversing unreadable directories in both Node.js and Python scanners (no `sudo` required; unreadable paths are skipped and summarized under `SCAN-SKIPPED-UNREADABLE`).
+- Prevented accidental full-machine scans from home (`~`) or OS root directories (`audit` skips the broad codebase scan gracefully with `SCAN-SKIPPED-BROAD-PATH` while still running system, SSH, and TLS checks; `scan` refuses with exit code `2` unless `--allow-broad-scan` is supplied).
+- Automatically skipped hidden directories (except `.github`), Python virtual environments containing `pyvenv.cfg`, `site-packages`, `dist-packages`, `vendor`, `Pods`, `Library`, and `Applications`.
+
 ## [0.1.0] - 2026-12-03
 
 ### Added

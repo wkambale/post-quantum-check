@@ -200,9 +200,17 @@ class AuditReport:
         if not self.findings:
             return 100
         penalty = 0
+        seen_keys: set[tuple[str, ...]] = set()
         for item in self.findings:
             if item.status == CheckStatus.PASS or item.status == CheckStatus.SKIP:
                 continue
+            if item.category in ("codebase", "dependency"):
+                key: tuple[str, ...] = (item.category, item.id, item.severity.value)
+            else:
+                key = (item.category, item.id, item.target, item.severity.value)
+            if key in seen_keys:
+                continue
+            seen_keys.add(key)
             if item.severity == Severity.CRITICAL:
                 penalty += 25
             elif item.severity == Severity.HIGH:

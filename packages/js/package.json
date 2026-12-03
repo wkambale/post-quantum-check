@@ -1,6 +1,6 @@
 {
   "name": "post-quantum-check",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Post-Quantum Check: zero-dependency CLI and TypeScript library for auditing ML-KEM, ML-DSA, AES-256-GCM, and hybrid X25519MLKEM768 readiness with CycloneDX CBOM and SARIF output.",
   "keywords": [
     "post-quantum",

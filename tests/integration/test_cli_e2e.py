@@ -162,9 +162,30 @@ def test_cli_audit_formats_output_file_and_fail_on(
         ]
     )
     assert rc_term == 0
-    out = capsys.readouterr().out
-    assert "\033[" not in out
-    assert "CODE-LEGACY-HASH" in out
+    captured = capsys.readouterr()
+    assert "\033[" not in captured.out
+    assert "CODE-LEGACY-HASH" in captured.out
+    assert "1. Codebase findings" in captured.out
+    assert "[1/1] Scanning codebase" in captured.err
+
+    # --quiet suppresses progress on stderr, and --verbose expands output
+    rc_quiet = main(
+        [
+            "audit",
+            str(repo),
+            "--skip-system",
+            "--skip-ssh",
+            "--format",
+            "terminal",
+            "--no-color",
+            "--quiet",
+            "--verbose",
+        ]
+    )
+    assert rc_quiet == 0
+    quiet_cap = capsys.readouterr()
+    assert quiet_cap.err == ""
+    assert "Tip: Re-run with --verbose" not in quiet_cap.out
 
 
 def test_dockerfile_and_github_action_present_and_hardened() -> None:

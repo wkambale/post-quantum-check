@@ -1,4 +1,5 @@
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 
 import type {
@@ -13,7 +14,28 @@ import { createFinding } from "../models.js";
 import { getPolicy, parseSemver, versionAtLeast } from "../policy.js";
 
 const MAX_SCAN_FILE_BYTES = 512 * 1024;
+export const DEFAULT_MAX_SCAN_FILES = 5000;
 const IGNORE_MARKER = "post-quantum-check: ignore";
+const ALLOWED_HIDDEN_DIRS = new Set([".github"]);
+const BROAD_POSIX_PATHS = new Set([
+  "/users",
+  "/home",
+  "/system",
+  "/usr",
+  "/var",
+  "/private/var",
+  "/etc",
+  "/private/etc",
+  "/opt",
+  "/applications",
+  "/library",
+]);
+const BROAD_WIN_PATHS = new Set([
+  "c:/windows",
+  "c:/users",
+  "c:/program files",
+  "c:/program files (x86)",
+]);
 
 const SKIP_DIRS = new Set([
   ".git",
@@ -33,6 +55,18 @@ const SKIP_DIRS = new Set([
   ".ruff_cache",
   "coverage",
   "htmlcov",
+  "site-packages",
+  "dist-packages",
+  "vendor",
+  "third_party",
+  "Pods",
+  "Library",
+  "Applications",
+  "DerivedData",
+  "out",
+  "obj",
+  "bower_components",
+  "Carthage",
 ]);
 
 const CODE_EXTENSIONS = new Set([
@@ -570,29 +604,122 @@ function scanTextFile(
   }
 }
 
+export interface ScanCodebaseOptions {
+  allowBroadScan?: boolean;
+  maxFiles?: number;
+}
+
+function realpathSafe(targetPath: string): string {
+  const resolved = path.resolve(targetPath);
+  try {
+    return fs.realpathSync(resolved);
+  } catch {
+    return resolved;
+  }
+}
+
+export function isBroadSystemPath(rootPath: string): boolean {
+  const resolved = realpathSafe(rootPath);
+  if (path.dirname(resolved) === resolved) {
+    return true;
+  }
+  try {
+    const homeDir = realpathSafe(os.homedir());
+    if (resolved === homeDir) {
+      return true;
+    }
+  } catch {
+    // ignore homedir resolution issues
+  }
+  const normalized = resolved
+    .replace(/\\/g, "/")
+    .replace(/\/+$/, "")
+    .toLowerCase();
+  return BROAD_POSIX_PATHS.has(normalized) || BROAD_WIN_PATHS.has(normalized);
+}
+
+function isVenvDir(dirPath: string): boolean {
+  try {
+    return fs.statSync(path.join(dirPath, "pyvenv.cfg")).isFile();
+  } catch {
+    return false;
+  }
+}
+
+function shouldSkipDir(dirPath: string, name: string): boolean {
+  if (SKIP_DIRS.has(name)) {
+    return true;
+  }
+  if (name.startsWith(".") && !ALLOWED_HIDDEN_DIRS.has(name)) {
+    return true;
+  }
+  return isVenvDir(dirPath);
+}
+
+function isScannableFile(name: string): boolean {
+  if (
+    name === "pyproject.toml" ||
+    name === "package.json" ||
+    name === "go.mod" ||
+    name === "Cargo.toml" ||
+    name === "pom.xml" ||
+    name === "Dockerfile" ||
+    name.startsWith("Dockerfile.") ||
+    (name.startsWith("requirements") && name.endsWith(".txt")) ||
+    CONFIG_FILENAMES.has(name)
+  ) {
+    return true;
+  }
+  return CODE_EXTENSIONS.has(path.extname(name).toLowerCase());
+}
+
+interface WalkState {
+  out: Array<{ full: string; rel: string }>;
+  maxFiles: number;
+  skippedUnreadable: number;
+  limitReached: boolean;
+}
+
 function walkFiles(
   root: string,
   currentDir: string,
   ignorePatterns: readonly string[],
-  out: Array<{ full: string; rel: string }>,
+  state: WalkState,
 ): void {
-  const entries = fs
-    .readdirSync(currentDir, { withFileTypes: true })
-    .sort((a, b) => a.name.localeCompare(b.name));
+  if (state.limitReached) {
+    return;
+  }
+  let entries: fs.Dirent[];
+  try {
+    entries = fs
+      .readdirSync(currentDir, { withFileTypes: true })
+      .sort((a, b) => a.name.localeCompare(b.name));
+  } catch {
+    state.skippedUnreadable += 1;
+    return;
+  }
 
   for (const entry of entries) {
+    if (state.limitReached) {
+      return;
+    }
     if (entry.isSymbolicLink()) continue;
     const full = path.join(currentDir, entry.name);
     const rel = path.relative(root, full).split(path.sep).join("/");
     if (entry.isDirectory()) {
-      if (SKIP_DIRS.has(entry.name) || isIgnored(rel, ignorePatterns)) {
+      if (shouldSkipDir(full, entry.name) || isIgnored(rel, ignorePatterns)) {
         continue;
       }
-      walkFiles(root, full, ignorePatterns, out);
+      walkFiles(root, full, ignorePatterns, state);
     } else if (entry.isFile()) {
-      if (!isIgnored(rel, ignorePatterns)) {
-        out.push({ full, rel });
+      if (!isScannableFile(entry.name) || isIgnored(rel, ignorePatterns)) {
+        continue;
       }
+      if (state.maxFiles > 0 && state.out.length >= state.maxFiles) {
+        state.limitReached = true;
+        return;
+      }
+      state.out.push({ full, rel });
     }
   }
 }
@@ -600,26 +727,41 @@ function walkFiles(
 export function scanCodebase(
   rootPath: string,
   profile: Profile = "hybrid",
+  options: ScanCodebaseOptions = {},
 ): { findings: Finding[]; assets: CryptoAsset[] } {
   const resolved = path.resolve(rootPath);
   if (!fs.existsSync(resolved)) {
     throw new Error(`Scan path does not exist: ${resolved}`);
   }
   const stat = fs.statSync(resolved);
+  const allowBroadScan = options.allowBroadScan ?? false;
+  const maxFiles = options.maxFiles ?? DEFAULT_MAX_SCAN_FILES;
+
+  if (stat.isDirectory() && !allowBroadScan && isBroadSystemPath(resolved)) {
+    throw new Error(
+      `Refusing to recursively scan broad home or system directory '${resolved}'. Pass a specific project directory (for example, ./my-app), or pass --allow-broad-scan to override.`,
+    );
+  }
+
   const findings: Finding[] = [];
   const assets: CryptoAsset[] = [];
 
   const ignorePatterns = loadIgnorePatterns(
     stat.isDirectory() ? resolved : path.dirname(resolved),
   );
-  const files: Array<{ full: string; rel: string }> = [];
+  const walkState: WalkState = {
+    out: [],
+    maxFiles,
+    skippedUnreadable: 0,
+    limitReached: false,
+  };
   if (stat.isFile()) {
-    files.push({ full: resolved, rel: path.basename(resolved) });
+    walkState.out.push({ full: resolved, rel: path.basename(resolved) });
   } else {
-    walkFiles(resolved, resolved, ignorePatterns, files);
+    walkFiles(resolved, resolved, ignorePatterns, walkState);
   }
 
-  for (const { full, rel } of files) {
+  for (const { full, rel } of walkState.out) {
     const name = path.basename(full);
     if (name === "package.json") {
       auditPackageJson(full, rel, profile, findings, assets);
@@ -638,6 +780,40 @@ export function scanCodebase(
     if (CODE_EXTENSIONS.has(ext) || CONFIG_FILENAMES.has(name)) {
       scanTextFile(full, rel, findings, assets);
     }
+  }
+
+  const targetLabel = path.basename(resolved) || resolved;
+  if (walkState.skippedUnreadable > 0) {
+    findings.push(
+      createFinding({
+        id: "SCAN-SKIPPED-UNREADABLE",
+        title: "Skipped unreadable paths due to filesystem permissions",
+        category: "codebase",
+        severity: "info",
+        status: "skip",
+        urgency: "hygiene",
+        target: targetLabel,
+        message: `Skipped ${walkState.skippedUnreadable} unreadable path(s) under '${resolved}' without requiring elevated privileges.`,
+        remediation:
+          "No action required; do not run post-quantum-check with sudo.",
+      }),
+    );
+  }
+  if (walkState.limitReached) {
+    findings.push(
+      createFinding({
+        id: "SCAN-FILE-LIMIT-REACHED",
+        title: "Codebase scan reached maximum file limit",
+        category: "codebase",
+        severity: "info",
+        status: "skip",
+        urgency: "hygiene",
+        target: targetLabel,
+        message: `Stopped after scanning ${maxFiles} source and manifest files under '${resolved}'.`,
+        remediation:
+          "Target a narrower project directory, exclude generated folders in .pqcignore, or raise --max-files.",
+      }),
+    );
   }
 
   return { findings, assets };

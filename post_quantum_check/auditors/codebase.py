@@ -19,6 +19,31 @@ from post_quantum_check.models import (
 from post_quantum_check.policy import get_policy, parse_semver, version_at_least
 
 _MAX_SCAN_FILE_BYTES = 512 * 1024  # 512 KiB per file
+DEFAULT_MAX_SCAN_FILES = 5000
+_ALLOWED_HIDDEN_DIRS = frozenset({".github"})
+_BROAD_POSIX_PATHS = frozenset(
+    {
+        "/users",
+        "/home",
+        "/system",
+        "/usr",
+        "/var",
+        "/private/var",
+        "/etc",
+        "/private/etc",
+        "/opt",
+        "/applications",
+        "/library",
+    }
+)
+_BROAD_WIN_PATHS = frozenset(
+    {
+        "c:/windows",
+        "c:/users",
+        "c:/program files",
+        "c:/program files (x86)",
+    }
+)
 _SKIP_DIRS = frozenset(
     {
         ".git",
@@ -38,6 +63,18 @@ _SKIP_DIRS = frozenset(
         ".ruff_cache",
         "coverage",
         "htmlcov",
+        "site-packages",
+        "dist-packages",
+        "vendor",
+        "third_party",
+        "Pods",
+        "Library",
+        "Applications",
+        "DerivedData",
+        "out",
+        "obj",
+        "bower_components",
+        "Carthage",
     }
 )
 _CODE_EXTENSIONS = frozenset(
@@ -820,40 +857,130 @@ def _scan_text_file(
                 )
 
 
+def is_broad_system_path(root_path: Path | str) -> bool:
+    """Return True if path resolves to filesystem root, user home, or a broad OS dir."""
+    try:
+        resolved = Path(root_path).resolve()
+    except OSError:
+        return False
+    if resolved.parent == resolved:
+        return True
+    try:
+        if resolved == Path.home().resolve():
+            return True
+    except (OSError, RuntimeError):
+        pass
+    normalized = resolved.as_posix().rstrip("/").lower()
+    return normalized in _BROAD_POSIX_PATHS or normalized in _BROAD_WIN_PATHS
+
+
+def _is_venv_dir(dir_path: Path) -> bool:
+    try:
+        return (dir_path / "pyvenv.cfg").is_file()
+    except OSError:
+        return False
+
+
+def _should_skip_dir(dir_path: Path, name: str) -> bool:
+    if name in _SKIP_DIRS:
+        return True
+    if name.startswith(".") and name not in _ALLOWED_HIDDEN_DIRS:
+        return True
+    return _is_venv_dir(dir_path)
+
+
+def _is_scannable_file(name: str) -> bool:
+    if (
+        name
+        in (
+            "pyproject.toml",
+            "package.json",
+            "go.mod",
+            "Cargo.toml",
+            "pom.xml",
+            "Dockerfile",
+        )
+        or name.startswith("Dockerfile.")
+        or (name.startswith("requirements") and name.endswith(".txt"))
+        or name in _CONFIG_FILENAMES
+    ):
+        return True
+    return Path(name).suffix.lower() in _CODE_EXTENSIONS
+
+
 def scan_codebase(
     root_path: Path | str,
     profile: Profile = Profile.HYBRID,
+    *,
+    allow_broad_scan: bool = False,
+    max_files: int = DEFAULT_MAX_SCAN_FILES,
 ) -> tuple[list[Finding], list[CryptoAsset]]:
     """Statically scan a repository or directory for cryptographic usage and build a CBOM."""
     root = Path(root_path).resolve()
     if not root.exists():
         raise FileNotFoundError(f"Scan path does not exist: {root}")
+    if root.is_dir() and not allow_broad_scan and is_broad_system_path(root):
+        raise ValueError(
+            f"Refusing to recursively scan broad home or system directory '{root}'. "
+            "Pass a specific project directory (for example, ./my-app), or pass "
+            "--allow-broad-scan to override."
+        )
 
     findings: list[Finding] = []
     assets: list[CryptoAsset] = []
     ignore_patterns = _load_ignore_patterns(root if root.is_dir() else root.parent)
+    skipped_unreadable = 0
+    limit_reached = False
 
     if root.is_file():
         files_to_scan = [(root, root.name)]
     else:
         files_to_scan = []
-        for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
-            dirnames[:] = sorted(
-                d
-                for d in dirnames
-                if d not in _SKIP_DIRS
-                and not _is_ignored(
-                    (Path(dirpath) / d).relative_to(root).as_posix(),
-                    ignore_patterns,
-                )
-            )
+
+        def _on_walk_error(_exc: OSError) -> None:
+            nonlocal skipped_unreadable
+            skipped_unreadable += 1
+
+        for dirpath, dirnames, filenames in os.walk(
+            root, followlinks=False, onerror=_on_walk_error
+        ):
+            if limit_reached:
+                dirnames[:] = []
+                break
+            kept_dirs: list[str] = []
+            for d in sorted(dirnames):
+                candidate = Path(dirpath) / d
+                try:
+                    if candidate.is_symlink():
+                        continue
+                except OSError:
+                    skipped_unreadable += 1
+                    continue
+                if _should_skip_dir(candidate, d):
+                    continue
+                rel_dir = candidate.relative_to(root).as_posix()
+                if _is_ignored(rel_dir, ignore_patterns):
+                    continue
+                kept_dirs.append(d)
+            dirnames[:] = kept_dirs
+
             for fname in sorted(filenames):
+                if not _is_scannable_file(fname):
+                    continue
                 full = Path(dirpath) / fname
-                if full.is_symlink():
+                try:
+                    if full.is_symlink():
+                        continue
+                except OSError:
+                    skipped_unreadable += 1
                     continue
                 rel_posix = full.relative_to(root).as_posix()
                 if _is_ignored(rel_posix, ignore_patterns):
                     continue
+                if max_files > 0 and len(files_to_scan) >= max_files:
+                    limit_reached = True
+                    dirnames[:] = []
+                    break
                 files_to_scan.append((full, rel_posix))
 
     for file_path, rel in files_to_scan:
@@ -875,5 +1002,44 @@ def scan_codebase(
 
         if file_path.suffix.lower() in _CODE_EXTENSIONS or name in _CONFIG_FILENAMES:
             _scan_text_file(file_path, rel, findings, assets)
+
+    target_label = root.name or str(root)
+    if skipped_unreadable > 0:
+        findings.append(
+            Finding(
+                id="SCAN-SKIPPED-UNREADABLE",
+                title="Skipped unreadable paths due to filesystem permissions",
+                category="codebase",
+                severity=Severity.INFO,
+                status=CheckStatus.SKIP,
+                urgency=Urgency.HYGIENE,
+                target=target_label,
+                message=(
+                    f"Skipped {skipped_unreadable} unreadable path(s) under '{root}' "
+                    "without requiring elevated privileges."
+                ),
+                remediation="No action required; do not run post-quantum-check with sudo.",
+            )
+        )
+    if limit_reached:
+        findings.append(
+            Finding(
+                id="SCAN-FILE-LIMIT-REACHED",
+                title="Codebase scan reached maximum file limit",
+                category="codebase",
+                severity=Severity.INFO,
+                status=CheckStatus.SKIP,
+                urgency=Urgency.HYGIENE,
+                target=target_label,
+                message=(
+                    f"Stopped after scanning {max_files} source and manifest files "
+                    f"under '{root}'."
+                ),
+                remediation=(
+                    "Target a narrower project directory, exclude generated folders in "
+                    ".pqcignore, or raise --max-files."
+                ),
+            )
+        )
 
     return findings, assets
