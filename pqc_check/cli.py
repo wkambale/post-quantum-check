@@ -7,6 +7,7 @@ from collections.abc import Sequence
 
 from pqc_check import __version__
 from pqc_check.auditors.system import audit_system
+from pqc_check.auditors.tls import audit_tls_endpoints
 from pqc_check.models import AuditReport, Profile, Severity
 from pqc_check.policy import CNSA2_MILESTONES, get_policy
 
@@ -59,6 +60,45 @@ def build_parser() -> argparse.ArgumentParser:
         help="Output format (default: text)",
     )
     system_cmd.add_argument(
+        "--fail-on",
+        choices=[s.value for s in Severity],
+        default=None,
+        help="Exit with status 1 if any non-passing finding meets this severity",
+    )
+
+    tls_cmd = subparsers.add_parser(
+        "tls",
+        help="Audit live TLS endpoints for TLS 1.3, hybrid X25519MLKEM768, and AES-256-GCM",
+    )
+    tls_cmd.add_argument(
+        "hosts",
+        nargs="+",
+        help="Target hostnames (e.g. api.example.com, example.com:8443, https://example.com)",
+    )
+    tls_cmd.add_argument(
+        "--profile",
+        choices=[p.value for p in Profile],
+        default=Profile.HYBRID.value,
+        help="Target policy profile (default: hybrid)",
+    )
+    tls_cmd.add_argument(
+        "--format",
+        choices=["text", "json"],
+        default="text",
+        help="Output format (default: text)",
+    )
+    tls_cmd.add_argument(
+        "--timeout",
+        type=float,
+        default=8.0,
+        help="Handshake timeout in seconds (default: 8.0)",
+    )
+    tls_cmd.add_argument(
+        "--ca-file",
+        default=None,
+        help="Optional custom PEM CA bundle for internal or private PKI endpoints",
+    )
+    tls_cmd.add_argument(
         "--fail-on",
         choices=[s.value for s in Severity],
         default=None,
@@ -144,6 +184,26 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "system":
         profile = Profile(args.profile)
         findings, assets = audit_system(profile=profile)
+        report = AuditReport(
+            tool_version=__version__,
+            profile=profile,
+            findings=findings,
+            assets=assets,
+        )
+        if args.format == "json":
+            sys.stdout.write(json.dumps(report.to_dict(), indent=2) + "\n")
+        else:
+            sys.stdout.write(_render_report_text(report) + "\n")
+        fail_on = Severity(args.fail_on) if args.fail_on else None
+        return evaluate_exit_code(report, fail_on)
+    if args.command == "tls":
+        profile = Profile(args.profile)
+        findings, assets = audit_tls_endpoints(
+            args.hosts,
+            profile=profile,
+            timeout=args.timeout,
+            ca_file=args.ca_file,
+        )
         report = AuditReport(
             tool_version=__version__,
             profile=profile,
