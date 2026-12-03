@@ -94,9 +94,9 @@ button {
 }
 
 .md-tabs__link {
-  font-size: 0.8125rem;
+  font-size: 0.72rem;
   font-weight: 500;
-  opacity: 0.82;
+  opacity: 0.84;
 }
 
 .md-tabs__link--active,
@@ -141,9 +141,10 @@ button {
   color: var(--accent-700);
 }
 
-/* Refined technical typography scale (clean, legible, never heavy) */
+/* Refined technical typography scale (calibrated for MkDocs Material's 125% root rem) */
 .md-typeset {
-  font-size: 0.78rem;
+  font-size: 0.74rem;
+  line-height: 1.62;
 }
 
 .md-typeset h1,
@@ -156,37 +157,37 @@ button {
 }
 
 .md-typeset h1 {
-  font-size: clamp(1.35rem, 1.2rem + 0.65vw, 1.7rem);
+  font-size: clamp(1.15rem, 1.05rem + 0.45vw, 1.38rem);
   letter-spacing: -0.02em;
-  line-height: 1.2;
-  margin-bottom: 0.85rem;
+  line-height: 1.22;
+  margin-bottom: 0.75rem;
 }
 
 .md-typeset h2 {
-  font-size: clamp(1.1rem, 1.02rem + 0.3vw, 1.28rem);
+  font-size: clamp(0.95rem, 0.9rem + 0.25vw, 1.08rem);
   letter-spacing: -0.015em;
-  line-height: 1.25;
-  margin-top: 2rem;
-  padding-top: 1.25rem;
+  line-height: 1.28;
+  margin-top: 1.75rem;
+  padding-top: 1.1rem;
   border-top: 1px solid var(--line);
 }
 
 .md-typeset h3 {
-  font-size: 0.98rem;
+  font-size: 0.86rem;
   line-height: 1.35;
-  margin-top: 1.4rem;
+  margin-top: 1.25rem;
 }
 
 .md-typeset h4 {
-  font-size: 0.88rem;
+  font-size: 0.78rem;
   line-height: 1.35;
 }
 
 .md-typeset p,
 .md-typeset li {
   color: var(--ink-muted);
-  font-size: 0.84rem;
-  line-height: 1.65;
+  font-size: 0.74rem;
+  line-height: 1.62;
   text-wrap: pretty;
 }
 
@@ -225,14 +226,15 @@ button {
   border: 1px solid var(--line);
   background-color: var(--surface-mist);
   color: var(--brand-800);
-  font-size: 0.85em;
-  padding: 0.1em 0.35em;
+  font-size: 0.86em;
+  padding: 0.08em 0.32em;
 }
 
 .md-typeset pre > code {
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background-color: var(--surface-mist);
+  font-size: 0.7rem;
 }
 
 .md-typeset .highlighttable,
@@ -249,7 +251,7 @@ button {
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   box-shadow: none;
-  font-size: 0.8rem;
+  font-size: 0.71rem;
 }
 
 .md-typeset table:not([class]) th {
@@ -274,8 +276,8 @@ button {
 }
 
 .md-typeset .tabbed-labels > label {
-  font-size: 0.85rem;
-  font-weight: 600;
+  font-size: 0.72rem;
+  font-weight: 500;
 }
 
 .md-button {
@@ -301,54 +303,54 @@ button {
   background-color: var(--brand-800);
   color: var(--surface-white);
   border-radius: var(--radius-lg);
-  padding: 2rem 2rem 2.5rem;
-  margin-bottom: 1.75rem;
+  padding: 1.75rem 1.75rem 2.2rem;
+  margin-bottom: 1.5rem;
 }
 
 .pm-hero__rings {
   position: absolute;
   top: -2rem;
   right: -2rem;
-  width: 14rem;
-  height: 14rem;
+  width: 13rem;
+  height: 13rem;
   pointer-events: none;
 }
 
 .pm-hero__eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
-  font-size: 0.72rem;
+  gap: 0.5rem;
+  font-size: 0.66rem;
   font-weight: 500;
   color: var(--accent-400);
-  margin-bottom: 0.7rem;
+  margin-bottom: 0.6rem;
 }
 
 .pm-hero__eyebrow-line {
   display: inline-block;
-  width: 1.5rem;
-  height: 0.125rem;
+  width: 1.25rem;
+  height: 0.1rem;
   background-color: var(--accent-400);
 }
 
 .md-typeset .pm-hero__title {
   color: var(--surface-white);
-  font-size: clamp(1.4rem, 1.2rem + 0.85vw, 1.9rem);
+  font-size: clamp(1.18rem, 1.05rem + 0.5vw, 1.48rem);
   font-weight: 500;
   letter-spacing: -0.02em;
-  line-height: 1.18;
-  margin: 0 0 0.85rem;
+  line-height: 1.2;
+  margin: 0 0 0.7rem;
   border: 0;
   padding: 0;
-  max-width: 28ch;
+  max-width: 30ch;
 }
 
 .md-typeset .pm-hero__lead {
   color: var(--brand-100);
-  font-size: 0.88rem;
-  line-height: 1.62;
-  max-width: 60ch;
-  margin: 0 0 1.25rem;
+  font-size: 0.76rem;
+  line-height: 1.6;
+  max-width: 62ch;
+  margin: 0 0 1.1rem;
 }
 
 .md-typeset .pm-hero code {
@@ -360,7 +362,7 @@ button {
 .pm-hero__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: 0.65rem;
 }
 
 .md-typeset .pm-btn-primary,
@@ -368,10 +370,10 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 2.5rem;
-  padding: 0.5rem 1.1rem;
+  min-height: 2.25rem;
+  padding: 0.45rem 1rem;
   border-radius: var(--radius-md);
-  font-size: 0.82rem;
+  font-size: 0.74rem;
   font-weight: 500;
   text-decoration: none;
   transition: background-color 150ms ease, border-color 150ms ease;
@@ -406,15 +408,15 @@ button {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 18px;
+  height: 16px;
   pointer-events: none;
 }
 
 /* Alternating surface bands */
 .pm-band {
   border-radius: var(--radius-lg);
-  padding: 1.75rem;
-  margin: 1.75rem 0;
+  padding: 1.5rem;
+  margin: 1.5rem 0;
   border: 1px solid var(--line);
 }
 
@@ -429,17 +431,17 @@ button {
 .pm-band__eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  font-size: 0.72rem;
+  gap: 0.45rem;
+  font-size: 0.66rem;
   font-weight: 500;
   color: var(--accent-700);
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.45rem;
 }
 
 .pm-band__eyebrow-line {
   display: inline-block;
-  width: 1.5rem;
-  height: 0.125rem;
+  width: 1.25rem;
+  height: 0.1rem;
   background-color: var(--accent-500);
 }
 
@@ -452,9 +454,9 @@ button {
 /* Uniform peer card grids with mathematical horizontal alignment */
 .pm-card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: 1.25rem;
-  margin: 1.5rem 0;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem;
+  margin: 1.25rem 0;
 }
 
 .pm-card {
@@ -463,11 +465,11 @@ button {
   background-color: var(--surface-white);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  padding: 1.25rem 1.35rem;
+  padding: 1.1rem 1.2rem;
 }
 
 .pm-card__eyebrow {
-  font-size: 0.72rem;
+  font-size: 0.66rem;
   font-weight: 500;
   color: var(--accent-700);
   margin: 0;
@@ -477,29 +479,29 @@ button {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  margin-top: 0.875rem;
+  margin-top: 0.75rem;
   border-top: 1px solid var(--line);
-  padding-top: 0.875rem;
+  padding-top: 0.75rem;
 }
 
 .md-typeset .pm-card__title {
-  margin: 0 0 0.45rem;
-  font-size: 0.94rem;
+  margin: 0 0 0.4rem;
+  font-size: 0.83rem;
   font-weight: 500;
   line-height: 1.3;
   color: var(--ink);
 }
 
 .md-typeset .pm-card__text {
-  margin: 0 0 0.9rem;
-  font-size: 0.8125rem;
-  line-height: 1.58;
+  margin: 0 0 0.75rem;
+  font-size: 0.72rem;
+  line-height: 1.56;
   color: var(--ink-muted);
 }
 
 .md-typeset .pm-card__link {
   margin-top: auto;
-  font-size: 0.8rem;
+  font-size: 0.72rem;
   font-weight: 500;
   color: var(--brand-700);
   text-decoration: none;
@@ -513,14 +515,14 @@ button {
 /* Dual spotlight strip */
 .pm-spotlight-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
-  gap: 1.25rem;
-  margin: 1.5rem 0;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem;
+  margin: 1.25rem 0;
 }
 
 .pm-spotlight {
   border-radius: var(--radius-lg);
-  padding: 1.5rem;
+  padding: 1.25rem;
 }
 
 .pm-spotlight--accent {
@@ -534,8 +536,8 @@ button {
 }
 
 .md-typeset .pm-spotlight h3 {
-  margin: 0 0 0.45rem;
-  font-size: 0.96rem;
+  margin: 0 0 0.4rem;
+  font-size: 0.84rem;
   font-weight: 500;
   color: inherit;
 }
@@ -543,13 +545,13 @@ button {
 .md-typeset .pm-spotlight--accent p {
   margin: 0;
   color: var(--brand-950);
-  font-size: 0.83rem;
+  font-size: 0.73rem;
 }
 
 .md-typeset .pm-spotlight--brand p {
   margin: 0;
   color: var(--brand-100);
-  font-size: 0.83rem;
+  font-size: 0.73rem;
 }
 
 .md-typeset .pm-spotlight--accent code {
@@ -570,7 +572,7 @@ button {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  margin: -0.75rem 0 1.75rem;
+  margin: -0.5rem 0 1.5rem;
 }
 
 .pm-badges a {
@@ -581,16 +583,16 @@ button {
 /* Directory list grid inside bottom band */
 .pm-directory {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 0.5rem 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.4rem 1.25rem;
   list-style: none;
-  margin: 0.75rem 0 0;
+  margin: 0.65rem 0 0;
   padding: 0;
 }
 
 .md-typeset .pm-directory li {
   margin: 0;
-  padding: 0.35rem 0;
+  padding: 0.3rem 0;
   border-bottom: 1px solid var(--line);
 }
 
@@ -612,8 +614,8 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 2.5rem;
+  height: 2.5rem;
   border-radius: var(--radius-md);
   border: 1px solid var(--brand-700);
   background-color: var(--brand-800);
