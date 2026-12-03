@@ -21,10 +21,18 @@ theme:
         name: Switch to light mode
   features:
     - navigation.sections
+    - navigation.top
     - content.code.copy
 
 nav:
   - Home: index.md
+  - Quick start: quickstart.md
+  - Hybrid transition guide: hybrid-transition.md
+  - SSH across all OSes: ssh-all-os.md
+  - TLS and reverse proxies: tls-and-proxies.md
+  - Codebase and CBOM scanning: codebase-cbom.md
+  - CI/CD and SARIF gating: ci-cd.md
+  - NSA CNSA 2.0 reference: cnsa-2-reference.md
 
 markdown_extensions:
   - admonition
