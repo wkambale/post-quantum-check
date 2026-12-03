@@ -199,6 +199,15 @@ export function buildAuditReport(
     by_severity[f.severity] += 1;
     by_status[f.status] += 1;
   }
+  const sanitizedAssets: CryptoAsset[] = assets.map((a) => ({
+    ...a,
+    name: redactSensitiveText(a.name),
+    location: redactSensitiveText(a.location),
+    recommended_replacement:
+      a.recommended_replacement !== null
+        ? redactSensitiveText(a.recommended_replacement)
+        : null,
+  }));
   const generatedAt =
     options?.generatedAt ?? new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
   return {
@@ -209,12 +218,12 @@ export function buildAuditReport(
     summary: {
       readiness_score: computeReadinessScore(findings),
       total_findings: findings.length,
-      total_assets: assets.length,
+      total_assets: sanitizedAssets.length,
       by_severity,
       by_status,
     },
     findings,
-    assets,
+    assets: sanitizedAssets,
   };
 }
 

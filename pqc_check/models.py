@@ -159,6 +159,16 @@ class CryptoAsset:
     hybrid: bool = False
     recommended_replacement: str | None = None
 
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "name", redact_sensitive_text(self.name))
+        object.__setattr__(self, "location", redact_sensitive_text(self.location))
+        if self.recommended_replacement is not None:
+            object.__setattr__(
+                self,
+                "recommended_replacement",
+                redact_sensitive_text(self.recommended_replacement),
+            )
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "name": self.name,

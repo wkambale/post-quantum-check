@@ -92,10 +92,10 @@ function sampleReport() {
         recommended_replacement: null,
       },
       {
-        name: "id_ed25519",
+        name: `id_ed25519 ${pemCanary}`,
         asset_type: "ssh-key",
         primitive: "ssh-signature",
-        location: "~/.ssh/id_ed25519.pub",
+        location: `~/.ssh/id_ed25519.pub ${pemCanary}`,
         quantum_safe: false,
         hybrid: false,
         recommended_replacement: "ssh-mldsa44-ed25519@openssh.com",
