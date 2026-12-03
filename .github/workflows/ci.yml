@@ -91,3 +91,75 @@ jobs:
           python-version: "3.12"
       - run: pip install -e ".[docs]"
       - run: mkdocs build --strict
+
+  js-lint-typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: packages/js
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: packages/js/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm audit --audit-level=high
+
+  js-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["22", "24", "26"]
+    defaults:
+      run:
+        working-directory: packages/js
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: "npm"
+          cache-dependency-path: packages/js/package-lock.json
+      - run: npm ci
+      - run: npm run test:coverage
+
+  js-packaging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: packages/js
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: packages/js/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Smoke-test packed tarball in ESM, CJS, and CLI
+        run: |
+          TARBALL=$(npm pack --silent)
+          mkdir -p /tmp/pqc-js-smoke
+          cd /tmp/pqc-js-smoke
+          npm init -y >/dev/null
+          npm install "${GITHUB_WORKSPACE}/packages/js/${TARBALL}" --silent
+          node -e "const pkg = require('pqc-check'); if (!pkg.VERSION || !pkg.scanCodebase || !pkg.renderCycloneDx) process.exit(1); console.log('CJS OK', pkg.VERSION);"
+          node --input-type=module -e "import { VERSION, scanCodebase, renderSarif } from 'pqc-check'; if (!VERSION || !scanCodebase || !renderSarif) process.exit(1); console.log('ESM OK', VERSION);"
+          npx --no-install pqc-check --version
+          npx --no-install pqc-check policy --format json >/dev/null

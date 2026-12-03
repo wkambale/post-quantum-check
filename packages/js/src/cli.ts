@@ -1,0 +1,339 @@
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { pathToFileURL } from "node:url";
+
+import { runAudit } from "./audit.js";
+import { scanCodebase } from "./auditors/codebase.js";
+import { auditSsh } from "./auditors/ssh.js";
+import { auditSystem } from "./auditors/system.js";
+import { auditTlsEndpoints } from "./auditors/tls.js";
+import type { AuditReport, Profile, Severity } from "./models.js";
+import {
+  PROFILES,
+  SEVERITIES,
+  VERSION,
+  buildAuditReport,
+  evaluateExitCode,
+} from "./models.js";
+import { CNSA2_MILESTONES, getPolicy } from "./policy.js";
+import { renderReport } from "./reporters.js";
+import type { SshKeygenMode } from "./ssh-keygen.js";
+import {
+  applySshKeygenPlan,
+  buildSshKeygenPlan,
+  renderSshKeygenPlan,
+} from "./ssh-keygen.js";
+
+export interface CliIo {
+  stdout: (text: string) => void;
+  stderr: (text: string) => void;
+  isTTY?: boolean;
+}
+
+const HELP_TEXT = `Usage: pqc-check <command> [options]
+
+Commands:
+  policy                  Display active PQC migration baseline and CNSA 2.0 milestones
+  system                  Audit local OpenSSL, OpenSSH, Node.js, and Go runtimes
+  tls <host...>           Audit live TLS endpoints for TLS 1.3, X25519MLKEM768, AES-256-GCM
+  ssh                     Audit local ~/.ssh keys, SSH config, and optional remote host KEX
+  ssh-keygen              Generate cross-OS modern/hybrid SSH key plan (dry-run by default)
+  scan [path]             Statically scan source code, infra configs, and manifests for CBOM
+  audit [path]            Run combined audit across system, SSH, codebase, and optional TLS hosts
+
+Common options:
+  --profile hybrid|cnsa2  Target migration profile (default: hybrid)
+  --format <fmt>          terminal, text, json, markdown, cyclonedx, or sarif
+  --output <file>         Write report to file instead of stdout
+  --no-color              Disable ANSI color output
+  --fail-on <severity>    Exit 1 if any non-passing finding meets low|medium|high|critical
+  --version               Show version and exit
+  --help                  Show this help text
+`;
+
+function parseProfile(val: string | undefined): Profile {
+  const v = (val ?? "hybrid").toLowerCase();
+  if ((PROFILES as readonly string[]).includes(v)) {
+    return v as Profile;
+  }
+  throw new Error(`Invalid profile '${val}'. Expected hybrid or cnsa2.`);
+}
+
+function parseSeverity(val: string | undefined): Severity | null {
+  if (!val) return null;
+  const v = val.toLowerCase();
+  if ((SEVERITIES as readonly string[]).includes(v)) {
+    return v as Severity;
+  }
+  throw new Error(`Invalid severity '${val}'.`);
+}
+
+interface ParsedArgs {
+  positionals: string[];
+  flags: Record<string, string | boolean | string[]>;
+}
+
+function parseArgs(argv: readonly string[]): ParsedArgs {
+  const positionals: string[] = [];
+  const flags: Record<string, string | boolean | string[]> = {};
+  const boolFlags = new Set([
+    "no-color",
+    "apply",
+    "force",
+    "skip-system",
+    "skip-ssh",
+    "skip-scan",
+    "help",
+    "version",
+  ]);
+  const multiFlags = new Set(["hosts"]);
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i] ?? "";
+    if (token === "-h" || token === "--help") {
+      flags.help = true;
+      continue;
+    }
+    if (token === "-v" || token === "--version") {
+      flags.version = true;
+      continue;
+    }
+    if (token.startsWith("--")) {
+      const name = token.slice(2);
+      if (boolFlags.has(name)) {
+        flags[name] = true;
+      } else if (multiFlags.has(name)) {
+        const list: string[] = [];
+        while (i + 1 < argv.length && !(argv[i + 1] ?? "").startsWith("--")) {
+          i += 1;
+          list.push(argv[i] ?? "");
+        }
+        flags[name] = list;
+      } else {
+        const next = argv[i + 1];
+        if (next === undefined) {
+          throw new Error(`Missing value for flag --${name}`);
+        }
+        i += 1;
+        flags[name] = next;
+      }
+    } else {
+      positionals.push(token);
+    }
+  }
+  return { positionals, flags };
+}
+
+function strFlag(
+  flags: Record<string, string | boolean | string[]>,
+  name: string,
+): string | undefined {
+  const val = flags[name];
+  return typeof val === "string" ? val : undefined;
+}
+
+function boolFlag(
+  flags: Record<string, string | boolean | string[]>,
+  name: string,
+): boolean {
+  return flags[name] === true;
+}
+
+function emitReport(
+  report: AuditReport,
+  flags: Record<string, string | boolean | string[]>,
+  io: CliIo,
+): void {
+  const fmt = strFlag(flags, "format") ?? "terminal";
+  const outputPath = strFlag(flags, "output");
+  const useColor =
+    !boolFlag(flags, "no-color") &&
+    !outputPath &&
+    !process.env.NO_COLOR &&
+    Boolean(io.isTTY);
+  const rendered = renderReport(report, fmt, useColor);
+  if (outputPath) {
+    fs.mkdirSync(path.dirname(path.resolve(outputPath)), { recursive: true });
+    fs.writeFileSync(outputPath, `${rendered}\n`, "utf8");
+  } else {
+    io.stdout(`${rendered}\n`);
+  }
+}
+
+export async function runCli(
+  argv: readonly string[],
+  io: CliIo = {
+    stdout: (s) => process.stdout.write(s),
+    stderr: (s) => process.stderr.write(s),
+    isTTY: Boolean(process.stdout.isTTY),
+  },
+): Promise<number> {
+  try {
+    const { positionals, flags } = parseArgs(argv);
+    if (boolFlag(flags, "version")) {
+      io.stdout(`pqc-check ${VERSION}\n`);
+      return 0;
+    }
+    const command = positionals[0];
+    if (!command || boolFlag(flags, "help")) {
+      io.stdout(HELP_TEXT);
+      return 0;
+    }
+
+    if (command === "policy") {
+      const profile = parseProfile(strFlag(flags, "profile"));
+      const spec = getPolicy(profile);
+      const fmt = strFlag(flags, "format") ?? "text";
+      if (fmt === "json") {
+        io.stdout(
+          `${JSON.stringify(
+            {
+              tool: "pqc-check",
+              tool_version: VERSION,
+              ...spec,
+              milestones: CNSA2_MILESTONES.map(([date, milestone]) => ({
+                date,
+                milestone,
+              })),
+            },
+            null,
+            2,
+          )}\n`,
+        );
+      } else {
+        const lines = [
+          `pqc-check ${VERSION} policy: ${spec.profile}`,
+          spec.description,
+          "",
+          `Minimum TLS version : ${spec.min_tls_version}`,
+          `Preferred TLS groups: ${spec.preferred_tls_groups.join(", ")}`,
+          `Preferred KEM       : ${spec.preferred_kem}`,
+          `Preferred DSA       : ${spec.preferred_dsa}`,
+          `Preferred symmetric : ${spec.preferred_symmetric.join(", ")}`,
+          `Preferred SSH KEX   : ${spec.preferred_ssh_kex.join(", ")}`,
+          "",
+          "NSA CNSA 2.0 milestones:",
+          ...CNSA2_MILESTONES.map(([d, m]) => `  - ${d}: ${m}`),
+        ];
+        io.stdout(`${lines.join("\n")}\n`);
+      }
+      return 0;
+    }
+
+    if (command === "system") {
+      const profile = parseProfile(strFlag(flags, "profile"));
+      const { findings, assets } = auditSystem(profile);
+      const report = buildAuditReport(profile, findings, assets);
+      emitReport(report, flags, io);
+      return evaluateExitCode(report, parseSeverity(strFlag(flags, "fail-on")));
+    }
+
+    if (command === "tls") {
+      const hosts = positionals.slice(1);
+      if (hosts.length === 0) {
+        io.stderr("Error: tls command requires at least one hostname.\n");
+        return 2;
+      }
+      const profile = parseProfile(strFlag(flags, "profile"));
+      const timeoutSec = Number.parseFloat(strFlag(flags, "timeout") ?? "8");
+      const { findings, assets } = await auditTlsEndpoints(hosts, {
+        profile,
+        timeoutMs: Math.max(500, Math.round(timeoutSec * 1000)),
+        caFile: strFlag(flags, "ca-file") ?? null,
+      });
+      const report = buildAuditReport(profile, findings, assets);
+      emitReport(report, flags, io);
+      return evaluateExitCode(report, parseSeverity(strFlag(flags, "fail-on")));
+    }
+
+    if (command === "ssh") {
+      const profile = parseProfile(strFlag(flags, "profile"));
+      const port = Number.parseInt(strFlag(flags, "port") ?? "22", 10);
+      const { findings, assets } = await auditSsh({
+        profile,
+        sshDir: strFlag(flags, "ssh-dir"),
+        host: strFlag(flags, "host") ?? null,
+        port,
+      });
+      const report = buildAuditReport(profile, findings, assets);
+      emitReport(report, flags, io);
+      return evaluateExitCode(report, parseSeverity(strFlag(flags, "fail-on")));
+    }
+
+    if (command === "ssh-keygen") {
+      const mode = (strFlag(flags, "mode") ?? "auto") as SshKeygenMode;
+      const plan = buildSshKeygenPlan({
+        mode,
+        keyPath: strFlag(flags, "output"),
+        comment: strFlag(flags, "comment") ?? "pqc-check",
+      });
+      if (boolFlag(flags, "apply")) {
+        const created = applySshKeygenPlan(plan, {
+          force: boolFlag(flags, "force"),
+        });
+        io.stdout(`Created SSH keypair at ${created} and ${created}.pub\n`);
+        return 0;
+      }
+      io.stdout(`${renderSshKeygenPlan(plan)}\n`);
+      return 0;
+    }
+
+    if (command === "scan") {
+      const targetPath = positionals[1] ?? ".";
+      const profile = parseProfile(strFlag(flags, "profile"));
+      const { findings, assets } = scanCodebase(targetPath, profile);
+      const report = buildAuditReport(profile, findings, assets);
+      emitReport(report, flags, io);
+      return evaluateExitCode(report, parseSeverity(strFlag(flags, "fail-on")));
+    }
+
+    if (command === "audit") {
+      const targetPath = positionals[1] ?? ".";
+      const profile = parseProfile(strFlag(flags, "profile"));
+      const hostsFlag = flags.hosts;
+      const hosts = Array.isArray(hostsFlag) ? hostsFlag : [];
+      const timeoutSec = Number.parseFloat(strFlag(flags, "timeout") ?? "8");
+      const sshPort = Number.parseInt(strFlag(flags, "ssh-port") ?? "22", 10);
+      const report = await runAudit({
+        path: targetPath,
+        hosts,
+        profile,
+        includeSystem: !boolFlag(flags, "skip-system"),
+        includeSsh: !boolFlag(flags, "skip-ssh"),
+        includeScan: !boolFlag(flags, "skip-scan"),
+        sshDir: strFlag(flags, "ssh-dir"),
+        sshHost: strFlag(flags, "ssh-host") ?? null,
+        sshPort,
+        tlsTimeoutMs: Math.max(500, Math.round(timeoutSec * 1000)),
+        caFile: strFlag(flags, "ca-file") ?? null,
+      });
+      emitReport(report, flags, io);
+      return evaluateExitCode(report, parseSeverity(strFlag(flags, "fail-on")));
+    }
+
+    io.stderr(`Unknown command '${command}'. Run 'pqc-check --help'.\n`);
+    return 2;
+  } catch (err) {
+    io.stderr(`Error: ${err instanceof Error ? err.message : String(err)}\n`);
+    return 2;
+  }
+}
+
+function isCliEntrypoint(): boolean {
+  const argv1 = process.argv[1];
+  if (typeof argv1 !== "string") {
+    return false;
+  }
+  try {
+    const real = fs.realpathSync(argv1);
+    return import.meta.url === pathToFileURL(real).href;
+  } catch {
+    return import.meta.url === pathToFileURL(path.resolve(argv1)).href;
+  }
+}
+
+if (isCliEntrypoint()) {
+  runCli(process.argv.slice(2)).then((code) => {
+    process.exitCode = code;
+  });
+}
